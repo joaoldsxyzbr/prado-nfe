@@ -5,7 +5,7 @@ public sealed class ConfigForm : Form
 {
     readonly Configuracao _cfg;
     readonly ComboBox cbCert = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520 };
-    readonly Label lbCertInfo = new() { AutoSize = true, ForeColor = Tema.TextoSuave, MaximumSize = new Size(560, 0) };
+    readonly Label lbCertInfo = new() { AutoSize = true, Tag = Tema.PapelFixo, MaximumSize = new Size(560, 0) };
     readonly ComboBox cbUf = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80 };
     readonly TextBox txPasta = new() { Width = 420, ReadOnly = true };
     readonly CheckBox ckNFe = new() { Text = "NF-e", AutoSize = true };
@@ -19,7 +19,6 @@ public sealed class ConfigForm : Form
         _cfg = cfg;
         Text = "Configurações";
         Font = Tema.Fonte;
-        BackColor = Tema.Fundo;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = MinimizeBox = false;
@@ -72,6 +71,8 @@ public sealed class ConfigForm : Form
         btSalvar.Click += (_, _) => Salvar();
         AcceptButton = btSalvar;
         CancelButton = btCancelar;
+        Tema.Aplicar(this);
+        MostrarInfoCert();
     }
 
     void CarregarCertificados()

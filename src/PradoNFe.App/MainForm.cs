@@ -12,48 +12,53 @@ public sealed class MainForm : Form
     bool _ocupado;
     List<LinhaDoc> _linhas = new();
     InfoCertificado? _cert;
+    Verduras? _verduras;
+    static readonly TimeSpan LimiteSefaz = TimeSpan.FromMinutes(2);
 
     // Cabeçalho
     readonly Label lbEmpresa = new() { AutoSize = true, Font = Tema.FonteEmpresa, ForeColor = Tema.Texto };
-    readonly Label lbCnpj = new() { AutoSize = true, ForeColor = Tema.TextoSuave };
+    readonly Label lbCnpj = new() { AutoSize = true, Tag = Tema.PapelFixo };
     readonly Button btConfig = Tema.BotaoSecundario("Configurações");
+    readonly Button btTema = Tema.BotaoSecundario("Modo escuro");
 
     // Chave
     readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 560, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
     readonly Button btChave = Tema.BotaoPrimario("Baixar e ver DANFE");
-    readonly Label lbChaveStatus = new() { AutoSize = true, ForeColor = Tema.TextoSuave, Margin = new Padding(0, 6, 0, 0) };
+    readonly Label lbChaveStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 6, 0, 0) };
 
     // Barra de busca
     readonly Button btBuscar = Tema.BotaoPrimario("Buscar notas novas");
-    readonly Label lbStatus = new() { AutoSize = true, ForeColor = Tema.TextoSuave, Margin = new Padding(8, 9, 0, 0) };
+    readonly Label lbStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(8, 9, 0, 0) };
     readonly ComboBox cbTipo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
     readonly ComboBox cbPeriodo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
     readonly TextBox txFiltro = new() { Width = 240, PlaceholderText = "Pesquisar emitente, nº ou CNPJ" };
 
     // Lista
     readonly DataGridView grid = new();
-    readonly Label lbVazio = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Tema.TextoSuave, Font = Tema.FonteGrande, BackColor = Tema.Fundo };
+    readonly Label lbVazio = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Tag = Tema.PapelSuave, Font = Tema.FonteGrande };
 
     // Ações e rodapé
     readonly Button btDanfe = Tema.BotaoSecundario("Ver DANFE");
     readonly Button btXml = Tema.BotaoSecundario("Mostrar XML na pasta");
     readonly Button btCopiar = Tema.BotaoSecundario("Copiar chave");
-    readonly Label lbTotal = new() { AutoSize = true, ForeColor = Tema.TextoSuave, Margin = new Padding(8, 9, 0, 0) };
+    readonly Label lbTotal = new() { AutoSize = true, Tag = Tema.PapelSuave, Margin = new Padding(8, 9, 0, 0) };
     readonly Button btDetalhes = Tema.BotaoLink("Mostrar detalhes");
-    readonly TextBox txLog = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, BackColor = Tema.FundoBarra, Font = new Font("Consolas", 9F) };
-    readonly Panel pnLog = new() { Dock = DockStyle.Bottom, Height = 140, Visible = false, Padding = new Padding(12, 4, 12, 4), BackColor = Tema.FundoBarra };
+    readonly TextBox txLog = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9F) };
+    readonly Panel pnLog = new() { Dock = DockStyle.Bottom, Height = 140, Visible = false, Padding = new Padding(12, 4, 12, 4), Tag = Tema.PapelBarra };
 
     public MainForm()
     {
         Text = "Prado NF-e";
         Font = Tema.Fonte;
-        BackColor = Tema.Fundo;
+        Tema.DefinirEscuro(_cfg.Escuro);
         Width = 1180; Height = 760;
         MinimumSize = new Size(900, 560);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
 
         MontarTela();
+        Tema.Aplicar(this);
+        AtualizarTextoTema();
         Shown += (_, _) => Iniciar();
         _timer.Tick += async (_, _) => { if (_cfg.Automatico) await Buscar(automatico: true); };
         _timer.Start();
@@ -64,17 +69,18 @@ public sealed class MainForm : Form
     void MontarTela()
     {
         // Cabeçalho
-        var cab = new Panel { Dock = DockStyle.Top, Height = 68, Padding = new Padding(20, 10, 20, 8), BackColor = Tema.Fundo };
+        var cab = new Panel { Dock = DockStyle.Top, Height = 68, Padding = new Padding(20, 10, 20, 8) };
         var empresa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj });
-        btConfig.Dock = DockStyle.Right;
+        var botoesCab = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
+        botoesCab.Controls.AddRange(new Control[] { btTema, btConfig });
         cab.Controls.Add(empresa);
-        cab.Controls.Add(btConfig);
+        cab.Controls.Add(botoesCab);
 
         // Bloco da chave (destaque)
-        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 112, Padding = new Padding(20, 12, 20, 8), BackColor = Tema.FundoBarra };
-        var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 112, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
+        var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Tag = Tema.PapelBarra };
+        var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
         btChave.Height = txChave.PreferredHeight + 2;
         linhaChave.Controls.AddRange(new Control[] { txChave, btChave });
@@ -84,7 +90,7 @@ public sealed class MainForm : Form
         blocoChave.Controls.Add(fluxoChave);
 
         // Barra: buscar + filtros
-        var barra = new Panel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 8), BackColor = Tema.Fundo };
+        var barra = new Panel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 8) };
         var esq = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
         esq.Controls.AddRange(new Control[] { btBuscar, lbStatus });
         var dir = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
@@ -95,12 +101,12 @@ public sealed class MainForm : Form
 
         // Lista
         ConfigurarGrid();
-        var area = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 0, 20, 0), BackColor = Tema.Fundo };
+        var area = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 0, 20, 0) };
         area.Controls.Add(grid);
         area.Controls.Add(lbVazio);
 
         // Ações da nota selecionada
-        var acoes = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(20, 10, 20, 8), BackColor = Tema.Fundo };
+        var acoes = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(20, 10, 20, 8) };
         var fa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
         fa.Controls.AddRange(new Control[] { btDanfe, btXml, btCopiar, lbTotal });
         btDetalhes.Dock = DockStyle.Right;
@@ -123,6 +129,15 @@ public sealed class MainForm : Form
 
         // Eventos
         btConfig.Click += (_, _) => AbrirConfiguracoes();
+        btTema.Click += (_, _) =>
+        {
+            _cfg.Escuro = !_cfg.Escuro;
+            _cfg.Salvar();
+            Tema.DefinirEscuro(_cfg.Escuro);
+            Tema.Aplicar(this);
+            AtualizarTextoTema();
+            AplicarConfiguracao();
+        };
         btBuscar.Click += async (_, _) => await Buscar(automatico: false);
         btChave.Click += async (_, _) => await BaixarChave();
         txChave.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await BaixarChave(); } };
@@ -189,10 +204,17 @@ public sealed class MainForm : Form
             Col("Número", nameof(LinhaDoc.Numero), 10),
             Col("Valor (R$)", nameof(LinhaDoc.Valor), 14, "N2", direita: true),
             Col("Tipo", nameof(LinhaDoc.Tipo), 8),
-            Col("Situação", nameof(LinhaDoc.Situacao), 14));
+            Col("Situação", nameof(LinhaDoc.Situacao), 14),
+            Col("Obs.", nameof(LinhaDoc.Obs), 16));
 
         grid.CellFormatting += (_, e) =>
         {
+            if (e.RowIndex >= 0 && grid.Columns[e.ColumnIndex].DataPropertyName == nameof(LinhaDoc.Obs))
+            {
+                var o = e.Value as string ?? "";
+                e.CellStyle!.ForeColor = o.Contains("falta") ? Tema.Alerta : Tema.Sucesso;
+                return;
+            }
             if (e.RowIndex < 0 || grid.Columns[e.ColumnIndex].DataPropertyName != nameof(LinhaDoc.Situacao)) return;
             var s = e.Value as string ?? "";
             e.CellStyle!.ForeColor = s.StartsWith("Cancel") ? Tema.Erro : s == "XML completo" ? Tema.Sucesso : Tema.Alerta;
@@ -217,12 +239,17 @@ public sealed class MainForm : Form
 
     /// <summary>Modo de demonstração (usado só para capturas de tela no CI): --demo &lt;pasta&gt; &lt;cnpj&gt;.</summary>
     public (string Pasta, string Cnpj)? Demo { get; init; }
+    public bool DemoEscuro { get; init; }
 
     void Iniciar()
     {
         if (Demo is { } d)
         {
+            Tema.DefinirEscuro(DemoEscuro);
+            Tema.Aplicar(this);
+            AtualizarTextoTema();
             _cfg.Pasta = d.Pasta;
+            CarregarVerduras();
             _cert = new InfoCertificado("DEMO", "EMPRESA DEMONSTRAÇÃO LTDA", d.Cnpj, DateTime.Today.AddYears(1), "A1", false, "Usuário");
             lbEmpresa.Text = _cert.Nome;
             lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado A1 válido até {_cert.Validade:dd/MM/yyyy}";
@@ -265,8 +292,31 @@ public sealed class MainForm : Form
                           + (_cert.Vencido ? "  ·  VENCIDO" : "");
             lbCnpj.ForeColor = _cert.Vencido ? Tema.Erro : Tema.TextoSuave;
         }
+        CarregarVerduras();
         RecarregarLista();
         AtualizarStatusConsulta();
+    }
+
+    void CarregarVerduras()
+    {
+        try { _verduras = Verduras.Carregar(string.IsNullOrWhiteSpace(_cfg.Pasta) ? null : Path.Combine(_cfg.Pasta, "_prado")); }
+        catch (Exception ex)
+        {
+            _verduras = Verduras.Padrao();
+            Status($"Arquivo de verduras com erro, usando o padrão: {ex.Message}", Tema.Alerta);
+        }
+        _docs.Verduras = _verduras;
+    }
+
+    void AtualizarTextoTema() => btTema.Text = Tema.Escuro ? "Modo claro" : "Modo escuro";
+
+    /// <summary>Roda a chamada fora da tela e desiste de esperar depois do limite, para a tela nunca travar.</summary>
+    static async Task<T> ComLimite<T>(Func<T> f)
+    {
+        var t = Task.Run(f);
+        if (await Task.WhenAny(t, Task.Delay(LimiteSefaz)) != t)
+            throw new TimeoutException($"a SEFAZ não respondeu em {LimiteSefaz.TotalMinutes:0} minutos. Verifique a internet e tente de novo.");
+        return await t;
     }
 
     (Sincronizador S, Armazenamento A, string Cnpj, int Uf)? Preparar(bool silencioso)
@@ -281,7 +331,7 @@ public sealed class MainForm : Form
 
         var arm = new Armazenamento(_cfg.Pasta!);
         var estado = new EstadoStore(arm.PastaInterna);
-        var gateway = new ZeusSefazGateway(cert, _cfg.ValidarCertificadoServidor);
+        var gateway = new ZeusSefazGateway(cert, _cfg.ValidarCertificadoServidor, timeoutMs: 30000);
         return (new Sincronizador(gateway, arm, estado), arm, _cert.Cnpj!, _cfg.CodigoUf);
     }
 
@@ -304,7 +354,7 @@ public sealed class MainForm : Form
             {
                 try
                 {
-                    var r = await Task.Run(() => s.Sincronizar(cnpj, uf, t, prog));
+                    var r = await ComLimite(() => s.Sincronizar(cnpj, uf, t, prog));
                     if (r.Consultou) consultou++;
                     novos += r.NovosCompletos + r.NovosResumos;
                     if (r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add(r.Mensagem);
@@ -313,7 +363,7 @@ public sealed class MainForm : Form
             }
             if (_cfg.CienciaAutomatica && tipos.Contains(TipoDoc.NFe))
             {
-                try { await Task.Run(() => s.EnviarCiencias(cnpj, prog)); }
+                try { await ComLimite(() => s.EnviarCiencias(cnpj, prog)); }
                 catch (Exception ex) { prog.Report($"Ciência: erro: {Explicar(ex)}"); }
             }
 
@@ -353,21 +403,21 @@ public sealed class MainForm : Form
             try
             {
                 ChaveStatus("Consultando a SEFAZ...", Tema.TextoSuave);
-                var r = await Task.Run(() => s.BaixarPorChave(cnpj, uf, chave));
+                var r = await ComLimite(() => s.BaixarPorChave(cnpj, uf, chave));
                 if (!r.Sucesso) { ChaveStatus(r.Mensagem, Tema.Erro); return; }
 
                 if (!r.Completo)
                 {
                     // 2) Só veio o resumo: dá ciência e tenta de novo uma vez.
                     ChaveStatus("A SEFAZ mandou só o resumo. Registrando ciência para liberar o XML...", Tema.TextoSuave);
-                    var c = await Task.Run(() => s.RegistrarCiencia(cnpj, chave));
+                    var c = await ComLimite(() => s.RegistrarCiencia(cnpj, chave));
                     if (!Sincronizador.CienciaFoiAceita(c.CStat))
                     {
                         ChaveStatus($"Não foi possível registrar a ciência: {c.CStat} - {c.XMotivo}", Tema.Erro);
                         return;
                     }
                     await Task.Delay(4000);
-                    r = await Task.Run(() => s.BaixarPorChave(cnpj, uf, chave));
+                    r = await ComLimite(() => s.BaixarPorChave(cnpj, uf, chave));
                 }
 
                 if (r.Completo && r.Caminho is not null)
@@ -477,7 +527,7 @@ public sealed class MainForm : Form
 
     void AbrirDanfe(string caminhoXml)
     {
-        try { UseWaitCursor = true; Documentos.AbrirPdf(caminhoXml); }
+        try { UseWaitCursor = true; Documentos.AbrirPdf(caminhoXml, _verduras); }
         catch (Exception ex) { MessageBox.Show(this, $"Não consegui gerar o DANFE: {ex.Message}", Text); Log($"DANFE: {ex}"); }
         finally { UseWaitCursor = false; }
     }

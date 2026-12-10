@@ -4,6 +4,7 @@ using DFe.Classes.Entidades;
 using DFe.Classes.Flags;
 using DFe.Utils;
 using NFe.Classes.Servicos.Tipos;
+using NFe.Utils;
 using NFe.Servicos;
 using PradoNFe.Core;
 using CteConfig = CTe.Classes.ConfiguracaoServico;
@@ -29,18 +30,48 @@ public sealed class ZeusSefazGateway : ISefazGateway
         _timeoutMs = timeoutMs;
     }
 
-    NfeConfig ConfigNFe(int codigoUf) => new()
+    NfeConfig ConfigNFe(int codigoUf) => CriarConfigNFe(codigoUf, _cert.SerialNumber, _validarServidor, _timeoutMs);
+
+    /// <summary>
+    /// Configuração da NF-e. Atenção: a biblioteca escolhe a URL pela UF + versão do serviço + tipo de emissão;
+    /// sem versão e tpEmis definidos ela não acha o endereço ("versão . não disponível para a UF").
+    /// Distribuição DF-e e Manifestação ficam no Ambiente Nacional, mas são cadastradas para todas as UFs.
+    /// </summary>
+    public static NfeConfig CriarConfigNFe(int codigoUf, string serialCertificado, bool validarServidor = true, int timeoutMs = 60000)
+    {
+        var cfg = new NfeConfig
+        {
+            DefineVersaoServicosAutomaticamente = false,
+            cUF = (Estado)codigoUf,
+            tpAmb = TipoAmbiente.Producao,
+            tpEmis = NFe.Classes.Informacoes.Identificacao.Tipos.TipoEmissao.teNormal,
+            ModeloDocumento = DFe.Classes.Flags.ModeloDocumento.NFe,
+            VersaoLayout = VersaoServico.Versao400,
+            VersaoNFeDistribuicaoDFe = VersaoServico.Versao100,
+            VersaoRecepcaoEventoManifestacaoDestinatario = VersaoServico.Versao400,
+            TimeOut = timeoutMs,
+            ProtocoloDeSeguranca = SecurityProtocolType.Tls12,
+            ValidarSchemas = false,
+            ValidarCertificadoDoServidor = validarServidor,
+            SalvarXmlServicos = false,
+            UnZip = false, // descompactamos nós mesmos para gravar o XML original sem reprocessar
+        };
+        // Mantém os algoritmos de assinatura exigidos pela SEFAZ (RSA-SHA1), só troca a origem do certificado.
+        cfg.Certificado.TipoCertificado = TipoCertificado.A1Repositorio;
+        cfg.Certificado.Serial = serialCertificado;
+        cfg.Certificado.ManterDadosEmCache = true;
+        return cfg;
+    }
+
+    public static CteConfig CriarConfigCTe(int codigoUf, int timeoutMs = 60000) => new()
     {
         cUF = (Estado)codigoUf,
         tpAmb = TipoAmbiente.Producao,
-        ModeloDocumento = DFe.Classes.Flags.ModeloDocumento.NFe,
-        TimeOut = _timeoutMs,
-        ProtocoloDeSeguranca = SecurityProtocolType.Tls12,
-        ValidarSchemas = false,
-        ValidarCertificadoDoServidor = _validarServidor,
-        SalvarXmlServicos = false,
-        UnZip = false, // descompactamos nós mesmos para gravar o XML original sem reprocessar
-        Certificado = new ConfiguracaoCertificado { TipoCertificado = TipoCertificado.A1Repositorio, Serial = _cert.SerialNumber, ManterDadosEmCache = true },
+        VersaoLayout = CTe.Classes.Servicos.Tipos.versao.ve400,
+        TimeOut = timeoutMs,
+        IsSalvarXml = false,
+        IsValidaSchemas = false,
+        UnZip = false,
     };
 
     public RespostaDistribuicao DistribuicaoNFe(string cnpj, int codigoUf, long ultNsu)
@@ -63,7 +94,7 @@ public sealed class ZeusSefazGateway : ISefazGateway
 
     public RespostaEvento CienciaDaOperacao(string cnpj, string chave)
     {
-        using var s = new ServicosNFe(ConfigNFe((int)Estado.AN), _cert);
+        using var s = new ServicosNFe(ConfigNFe(int.Parse(chave[..2])) /* qualquer UF aponta para o Ambiente Nacional */, _cert);
         var r = s.RecepcaoEventoManifestacaoDestinatario(
             idlote: 1, sequenciaEvento: 1, chaveNFe: chave,
             nFeTipoEventoManifestacaoDestinatario: NFeTipoEvento.TeMdCienciaDaOperacao,
@@ -77,15 +108,7 @@ public sealed class ZeusSefazGateway : ISefazGateway
 
     public RespostaDistribuicao DistribuicaoCTe(string cnpj, int codigoUf, long ultNsu)
     {
-        var cfg = new CteConfig
-        {
-            cUF = (Estado)codigoUf,
-            tpAmb = TipoAmbiente.Producao,
-            TimeOut = _timeoutMs,
-            IsSalvarXml = false,
-            IsValidaSchemas = false,
-            UnZip = false,
-        };
+        var cfg = CriarConfigCTe(codigoUf, _timeoutMs);
         var s = new CTe.Servicos.DistribuicaoDFe.ServicoCTeDistribuicaoDFe(cfg, _cert);
         var r = s.CTeDistDFeInteresse(codigoUf.ToString(), cnpj, ultNSU: ultNsu.ToString()).Retorno;
         return new RespostaDistribuicao(r.cStat, r.xMotivo, r.ultNSU, r.maxNSU,

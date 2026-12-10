@@ -43,20 +43,35 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force captura | Out-Null
-          # 1) DANFE dentro do .exe único
-          $p = Start-Process publish/PradoNFe.exe -ArgumentList '--danfe-teste', "$PWD/tests/fixtures/nfe-exemplo.xml", "$PWD/captura/danfe-exemplo.pdf" -PassThru -Wait
-          if (-not (Test-Path captura/danfe-exemplo.pdf) -or (Get-Item captura/danfe-exemplo.pdf).Length -lt 5000) { throw "DANFE não foi gerado (exit $($p.ExitCode))" }
-          # 2) Tela principal com notas de exemplo
-          $cnpj = '09199938000157'
+          # 1) DANFE dentro do .exe único (normal e verdureiro)
+          foreach ($n in 'nfe-exemplo', 'nfe-verduras') {
+            $p = Start-Process publish/PradoNFe.exe -ArgumentList '--danfe-teste', "$PWD/tests/fixtures/$n.xml", "$PWD/captura/danfe-$n.pdf" -PassThru -Wait
+            if (-not (Test-Path "captura/danfe-$n.pdf") -or (Get-Item "captura/danfe-$n.pdf").Length -lt 5000) { throw "DANFE $n não foi gerado (exit $($p.ExitCode))" }
+          }
+          # 2) Tela principal com notas de exemplo, modo claro e escuro (CNPJ fictício)
+          $cnpj = '12345678000195'
           $d = "$PWD/demo/$cnpj/NFe/2026-12"; New-Item -ItemType Directory -Force $d | Out-Null
           Copy-Item tests/fixtures/nfe-exemplo.xml "$d/35261211222333000181550010000012341000012345.xml"
-          $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj -PassThru
-          Start-Sleep -Seconds 12
+          Copy-Item tests/fixtures/nfe-verduras.xml "$d/35261211222333000181550010000012351000012356.xml"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$PWD/captura/tela.png"); Stop-Process -Id $app.Id -Force
+          foreach ($modo in 'claro', 'escuro') {
+            $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru
+            Start-Sleep -Seconds 12
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD/captura/tela-$modo.png"); Stop-Process -Id $app.Id -Force
+            Start-Sleep -Seconds 2
+          }
+      - name: Guardar prints no branch ci-captura
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          cd captura
+          git init -q -b ci-captura
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "captura ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-captura
       - uses: actions/upload-artifact@v4
         with:
           name: PradoNFe-exe

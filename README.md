@@ -28,6 +28,17 @@ Organização da pasta:
 <pasta>/_prado/log.txt       histórico de consultas
 ```
 
+## Verdureiros (Fernando Klein, Dionisio Koch)
+
+No DANFE desses fornecedores, cada item ganha o **código interno da loja** embaixo do código do fornecedor
+(ex.: `01` / `[73457]` para alface crespa). A lista mostra "Verduras 12/14" e avisa quando algum item ficou sem código.
+
+- O fornecedor é reconhecido pelo nome do emitente (ignora "ME", "EIRELI", acentos) ou pelo CNPJ/CPF, se cadastrado.
+- O produto é reconhecido pelo nome, aceitando sobras como "HIDROPONICA", "MACO", "200G". Se houver dúvida
+  (ex.: "CEBOLA ROXA" não é cebolinha), o item fica sem código em vez de receber um código errado.
+- O catálogo fica em `<pasta>/_prado/verduras.json` e pode ser editado sem recompilar o programa.
+- O XML salvo nunca é alterado: o código interno aparece só no DANFE.
+
 ## Como funciona
 
 | Camada | O que faz | Observações |

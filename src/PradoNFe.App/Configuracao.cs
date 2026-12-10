@@ -16,6 +16,7 @@ public sealed class Configuracao
     public bool CienciaAutomatica { get; set; } = true;
     public bool Automatico { get; set; }
     public bool ValidarCertificadoServidor { get; set; } = true;
+    public bool Escuro { get; set; }
 
     static string Arquivo => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PradoNFe", "config.json");

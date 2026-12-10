@@ -16,7 +16,7 @@ static class Program
         if (a.Length >= 4 && a[1] == "--danfe-teste")
         {
             // Usado no CI para garantir que o DANFE funciona dentro do .exe único.
-            Documentos.GerarPdf(a[2], a[3]);
+            Documentos.GerarPdf(a[2], a[3], PradoNFe.Core.Verduras.Padrao());
             return;
         }
 
@@ -24,6 +24,6 @@ static class Program
         Application.ThreadException += (_, e) => MessageBox.Show(e.Exception.Message, "Prado NF-e - erro");
         var args = Environment.GetCommandLineArgs();
         var demo = args.Length >= 4 && args[1] == "--demo" ? (args[2], args[3]) : ((string, string)?)null;
-        Application.Run(new MainForm { Demo = demo });
+        Application.Run(new MainForm { Demo = demo, DemoEscuro = args.Length >= 5 && args[4] == "escuro" });
     }
 }

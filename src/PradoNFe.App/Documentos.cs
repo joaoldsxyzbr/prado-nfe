@@ -10,12 +10,20 @@ namespace PradoNFe.App;
 
 public sealed record LinhaDoc(
     string Tipo, DateTime? Data, string? Numero, string? Emitente, string? CnpjEmitente,
-    decimal? Valor, string Situacao, string? Chave, string Caminho);
+    decimal? Valor, string Situacao, string? Chave, string Caminho, string? Obs = null);
 
 /// <summary>Lista os XMLs já baixados (com cache por data de modificação) e gera DANFE/DACTE.</summary>
 public sealed class Documentos
 {
     readonly Dictionary<string, (DateTime Mtime, LinhaDoc Linha)> _cache = new();
+    Verduras? _verduras;
+
+    /// <summary>Catálogo de verduras em uso; trocar limpa o cache para recalcular a coluna Obs.</summary>
+    public Verduras? Verduras
+    {
+        get => _verduras;
+        set { _verduras = value; _cache.Clear(); }
+    }
 
     public List<LinhaDoc> Listar(string raiz, string cnpj)
     {
@@ -51,7 +59,11 @@ public sealed class Documentos
         {
             var i = InfoXml.Ler(File.ReadAllText(arq));
             var sit = i.CSitNFe == "3" ? "Cancelada (resumo)" : situacao;
-            var l = new LinhaDoc(tipo, i.Data?.LocalDateTime, i.Numero, i.Emitente, i.CnpjEmitente, i.Valor, sit, i.Chave, arq);
+            string? obs = null;
+            if (_verduras is not null && tipo == "NFe" && situacao == "XML completo"
+                && ResumoVerduras(arq, _verduras) is { } rv)
+                obs = rv.NaoMapeados == 0 ? $"Verduras {rv.Mapeados}/{rv.Total}" : $"Verduras {rv.Mapeados}/{rv.Total} (falta código)";
+            var l = new LinhaDoc(tipo, i.Data?.LocalDateTime, i.Numero, i.Emitente, i.CnpjEmitente, i.Valor, sit, i.Chave, arq, obs);
             _cache[arq] = (mtime, l);
             return l;
         }
@@ -59,21 +71,21 @@ public sealed class Documentos
     }
 
     /// <summary>Gera o PDF do DANFE (NF-e) ou DACTE (CT-e) numa pasta temporária e abre no leitor padrão.</summary>
-    public static void AbrirPdf(LinhaDoc l)
+    public static void AbrirPdf(LinhaDoc l, Verduras? verduras = null)
     {
         if (l.Situacao != "XML completo")
             throw new InvalidOperationException("Por enquanto só temos o resumo desta nota. O DANFE fica disponível quando o XML completo chegar.");
-        AbrirPdf(l.Caminho);
+        AbrirPdf(l.Caminho, verduras);
     }
 
-    public static void AbrirPdf(string caminhoXml)
+    public static void AbrirPdf(string caminhoXml, Verduras? verduras = null)
     {
-        var pdf = GerarPdf(caminhoXml);
+        var pdf = GerarPdf(caminhoXml, null, verduras);
         Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
     }
 
     /// <summary>Gera o PDF e devolve o caminho. Se destino for nulo, usa a pasta temporária.</summary>
-    public static string GerarPdf(string caminhoXml, string? destino = null)
+    public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null)
     {
         var xml = File.ReadAllText(caminhoXml);
         var info = InfoXml.Ler(xml);
@@ -84,6 +96,7 @@ public sealed class Documentos
         if (info.Tipo == TipoDoc.NFe)
         {
             var proc = FuncoesXml.XmlStringParaClasse<NFe.Classes.nfeProc>(xml);
+            AplicarVerduras(proc, verduras); // só no DANFE em memória; o XML salvo não muda
             new DanfeFrNfe(proc, new ConfiguracaoDanfeNfe(), "Prado NF-e", Layout("NFeRetrato.frx")).ExportarPdf(pdf);
         }
         else
@@ -92,6 +105,34 @@ public sealed class Documentos
             new DacteFrCte(proc, new ConfiguracaoDacte(), Layout("CTeRetrato.frx")).ExportarPdf(pdf);
         }
         return pdf;
+    }
+
+    /// <summary>Fornecedores de verdura: põe o código interno da loja embaixo do código do fornecedor.</summary>
+    static void AplicarVerduras(NFe.Classes.nfeProc proc, Verduras? verduras)
+    {
+        var inf = proc.NFe?.infNFe;
+        if (verduras is null || inf?.det is null) return;
+        var r = verduras.Mapear(inf.emit?.xNome, inf.emit?.CNPJ ?? inf.emit?.CPF, inf.det.Select(d => (d.prod.cProd, d.prod.xProd)));
+        if (r is null) return;
+        for (var i = 0; i < inf.det.Count; i++)
+            if (r.Itens[i].CodigoInterno is { } cod)
+                inf.det[i].prod.cProd = $"{inf.det[i].prod.cProd}\n[{cod}]";
+    }
+
+    /// <summary>Resumo para a lista: "Verduras 12/14" (null se o emitente não é verdureiro).</summary>
+    public static ResumoVerduras? ResumoVerduras(string caminhoXml, Verduras verduras)
+    {
+        try
+        {
+            var doc = System.Xml.Linq.XDocument.Load(caminhoXml);
+            System.Xml.Linq.XElement? E(System.Xml.Linq.XElement? x, string n) => x?.Elements().FirstOrDefault(e => e.Name.LocalName == n);
+            var inf = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "infNFe");
+            var emit = E(inf, "emit");
+            var itens = inf?.Elements().Where(e => e.Name.LocalName == "det")
+                .Select(d => (E(E(d, "prod"), "cProd")?.Value ?? "", E(E(d, "prod"), "xProd")?.Value ?? "")) ?? Enumerable.Empty<(string, string)>();
+            return verduras.Mapear(E(emit, "xNome")?.Value, E(emit, "CNPJ")?.Value ?? E(emit, "CPF")?.Value, itens);
+        }
+        catch { return null; }
     }
 
     /// <summary>Extrai o layout .frx embutido para a pasta temporária e devolve o caminho.</summary>
