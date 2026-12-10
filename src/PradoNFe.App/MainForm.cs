@@ -30,6 +30,7 @@ public sealed class MainForm : Form
     readonly Button btResXml = Tema.BotaoSecundario("Salvar XML como...");
     readonly Button btResPdf = Tema.BotaoSecundario("Salvar PDF como...");
     string? _ultimoXml;
+    readonly Label lbCaminho = new() { AutoSize = false, AutoEllipsis = true, Width = 900, Height = 22, Tag = Tema.PapelSuave, Margin = new Padding(0, 0, 0, 4), Visible = false };
     readonly LinkLabel lbPasta = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 2, 0, 0) };
     readonly Button btLote = Tema.BotaoSecundario("Várias chaves");
     readonly Button btPortal = Tema.BotaoSecundario("Pelo portal");
@@ -91,7 +92,7 @@ public sealed class MainForm : Form
         cab.Controls.Add(botoesCab);
 
         // Bloco da chave (destaque)
-        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 150, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
+        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 176, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
         var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Tag = Tema.PapelBarra };
         var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
@@ -103,7 +104,9 @@ public sealed class MainForm : Form
         fluxoChave.Controls.Add(lbChaveStatus);
         foreach (var b in new[] { btResDanfe, btResPasta, btResXml, btResPdf }) b.Height = 32;
         pnResultado.Controls.AddRange(new Control[] { btResDanfe, btResPasta, btResXml, btResPdf });
+        fluxoChave.Controls.Add(lbCaminho);
         fluxoChave.Controls.Add(pnResultado);
+        blocoChave.Resize += (_, _) => lbCaminho.Width = Math.Max(300, blocoChave.ClientSize.Width - 50);
         blocoChave.Controls.Add(fluxoChave);
 
         // Barra: buscar | status (ocupa o resto, corta com "...")
@@ -734,7 +737,7 @@ public sealed class MainForm : Form
 
     void ChaveStatus(string msg, Color cor)
     {
-        pnResultado.Visible = false;
+        pnResultado.Visible = lbCaminho.Visible = false;
         _ultimoXml = null;
         lbChaveStatus.Text = msg;
         lbChaveStatus.ForeColor = cor;
@@ -744,8 +747,11 @@ public sealed class MainForm : Form
     /// <summary>Mostra onde o XML ficou e oferece as ações; não abre nada sozinho.</summary>
     void ChaveResultado(string msg, string caminhoXml)
     {
-        ChaveStatus($"{msg} Salvo em: {caminhoXml}", Tema.Sucesso);
+        ChaveStatus($"{msg} Salvo na pasta dos XMLs:", Tema.Sucesso);
+        Log($"XML em {caminhoXml}");
         _ultimoXml = caminhoXml;
+        lbCaminho.Text = caminhoXml;
+        lbCaminho.Visible = true;
         btResDanfe.Text = caminhoXml.Contains($"{Path.DirectorySeparatorChar}CTe{Path.DirectorySeparatorChar}") ? "Abrir DACTE" : "Abrir DANFE";
         pnResultado.Visible = true;
         btResDanfe.Focus();
