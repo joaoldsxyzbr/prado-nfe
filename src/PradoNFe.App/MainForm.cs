@@ -22,10 +22,10 @@ public sealed class MainForm : Form
     readonly Button btTema = Tema.BotaoSecundario("Modo escuro");
 
     // Chave
-    readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 560, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
+    readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 470, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
     readonly Button btChave = Tema.BotaoPrimario("Baixar e ver DANFE");
-    readonly Button btLote = Tema.BotaoSecundario("Várias chaves...");
-    readonly Button btPortal = Tema.BotaoSecundario("Pelo portal...");
+    readonly Button btLote = Tema.BotaoSecundario("Várias chaves");
+    readonly Button btPortal = Tema.BotaoSecundario("Pelo portal");
     readonly Label lbChaveStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 6, 0, 0) };
 
     // Barra de busca
@@ -83,7 +83,7 @@ public sealed class MainForm : Form
         cab.Controls.Add(botoesCab);
 
         // Bloco da chave (destaque)
-        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 112, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
+        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 104, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
         var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Tag = Tema.PapelBarra };
         var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
@@ -95,24 +95,25 @@ public sealed class MainForm : Form
         fluxoChave.Controls.Add(lbChaveStatus);
         blocoChave.Controls.Add(fluxoChave);
 
-        // Barra: buscar | status (ocupa o meio, corta com "...") | filtros
-        var barra = new TableLayoutPanel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 8), ColumnCount = 3, RowCount = 1 };
+        // Barra: buscar | status (ocupa o resto, corta com "...")
+        var barra = new TableLayoutPanel { Dock = DockStyle.Top, Height = 56, Padding = new Padding(20, 12, 20, 4), ColumnCount = 2, RowCount = 1 };
         barra.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         barra.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        barra.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         lbStatus.AutoSize = false;
         lbStatus.AutoEllipsis = true;
         lbStatus.Dock = DockStyle.Fill;
         lbStatus.TextAlign = ContentAlignment.MiddleLeft;
         lbStatus.Margin = new Padding(10, 0, 10, 0);
-        var dir = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
-        var seg = Tema.Segmentos(new[] { "Todas", "NF-e", "CT-e" }, _ => AplicarFiltro(), out _tipoSel);
-        seg.Margin = new Padding(8, 3, 0, 0);
-        foreach (var c in new Control[] { cbEmpresa, cbPeriodo, txFiltro }) c.Margin = new Padding(8, 6, 0, 0);
-        dir.Controls.AddRange(new Control[] { seg, cbEmpresa, cbPeriodo, txFiltro });
         barra.Controls.Add(btBuscar, 0, 0);
         barra.Controls.Add(lbStatus, 1, 0);
-        barra.Controls.Add(dir, 2, 0);
+
+        // Filtros: tipo | empresa | período | pesquisa
+        var filtros = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(20, 6, 20, 4), WrapContents = false };
+        var seg = Tema.Segmentos(new[] { "Todas", "NF-e", "CT-e" }, _ => AplicarFiltro(), out _tipoSel);
+        seg.Margin = new Padding(0, 0, 12, 0);
+        foreach (var c in new Control[] { cbEmpresa, cbPeriodo, txFiltro }) c.Margin = new Padding(0, 4, 12, 0);
+        txFiltro.Width = 280;
+        filtros.Controls.AddRange(new Control[] { seg, cbEmpresa, cbPeriodo, txFiltro });
         var dica = new ToolTip();
         lbStatus.MouseEnter += (_, _) => dica.SetToolTip(lbStatus, lbStatus.Text);
 
@@ -135,6 +136,7 @@ public sealed class MainForm : Form
         Controls.Add(area);
         Controls.Add(acoes);
         Controls.Add(pnLog);
+        Controls.Add(filtros);
         Controls.Add(barra);
         Controls.Add(blocoChave);
         Controls.Add(cab);

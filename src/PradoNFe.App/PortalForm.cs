@@ -151,6 +151,7 @@ public sealed class PortalForm : Form
             Salvo = r.Caminho;
             var assinado = xml.Contains("<Signature", StringComparison.Ordinal);
             _arm.Log($"Portal: {info.Chave} salvo em {r.Caminho}{(assinado ? "" : " (sem assinatura)")}");
+            if (r.Novo && !assinado) File.AppendAllText(Documentos.ArquivoPortal(_arm.Raiz), info.Chave + Environment.NewLine);
             Status(!r.Novo ? "Essa nota já estava salva (mantive o XML original). Pode fechar para ver o DANFE."
                 : assinado ? "XML salvo. Pode fechar esta janela para ver o DANFE."
                 : "XML salvo, mas sem a assinatura digital (versão do portal). Serve para conferir; para escriturar, prefira o XML da SEFAZ.",

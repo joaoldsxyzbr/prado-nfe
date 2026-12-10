@@ -25,8 +25,15 @@ public sealed class Documentos
         set { _verduras = value; _cache.Clear(); }
     }
 
+    HashSet<string> _portal = new();
+
+    /// <summary>Chaves salvas pelo portal sem assinatura (lista em _prado/portal.txt).</summary>
+    public static string ArquivoPortal(string raiz) => Path.Combine(raiz, "_prado", "portal.txt");
+
     public List<LinhaDoc> Listar(string raiz, string cnpj)
     {
+        var portal = File.Exists(ArquivoPortal(raiz)) ? File.ReadAllLines(ArquivoPortal(raiz)).Select(l => l.Trim()).Where(l => l.Length == 44).ToHashSet() : new();
+        if (!portal.SetEquals(_portal)) { _portal = portal; _cache.Clear(); }
         var linhas = new List<LinhaDoc>();
         foreach (var tipo in new[] { "NFe", "CTe" })
         {
@@ -57,15 +64,14 @@ public sealed class Documentos
         if (_cache.TryGetValue(arq, out var c) && c.Mtime == mtime) return c.Linha;
         try
         {
-            var texto = File.ReadAllText(arq);
-            var i = InfoXml.Ler(texto);
+            var i = InfoXml.Ler(File.ReadAllText(arq));
             var sit = i.CSitNFe == "3" ? "Cancelada (resumo)" : situacao;
             string? obs = null;
             if (_verduras is not null && tipo == "NFe" && situacao == "XML completo"
                 && ResumoVerduras(arq, _verduras) is { } rv)
                 obs = rv.NaoMapeados == 0 ? $"Verduras {rv.Mapeados}/{rv.Total}" : $"Verduras {rv.Mapeados}/{rv.Total} (falta código)";
             // Baixado pelo portal sem a assinatura original: serve para conferir, não para escriturar.
-            if (situacao == "XML completo" && !texto.Contains("<Signature", StringComparison.Ordinal))
+            if (situacao == "XML completo" && i.Chave is not null && _portal.Contains(i.Chave))
                 obs = obs is null ? "Via portal (sem assinatura)" : obs + " · via portal";
             var l = new LinhaDoc(tipo, i.Data?.LocalDateTime, i.Numero, i.Emitente, i.CnpjEmitente, i.Valor, sit, i.Chave, arq, obs);
             _cache[arq] = (mtime, l);
