@@ -23,7 +23,14 @@ public sealed class MainForm : Form
 
     // Chave
     readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 470, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
-    readonly Button btChave = Tema.BotaoPrimario("Baixar e ver DANFE");
+    readonly Button btChave = Tema.BotaoPrimario("Consultar");
+    readonly FlowLayoutPanel pnResultado = new() { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0), Visible = false, Tag = Tema.PapelBarra };
+    readonly Button btResDanfe = Tema.BotaoSecundario("Abrir DANFE");
+    readonly Button btResPasta = Tema.BotaoSecundario("Abrir pasta");
+    readonly Button btResXml = Tema.BotaoSecundario("Salvar XML como...");
+    readonly Button btResPdf = Tema.BotaoSecundario("Salvar PDF como...");
+    string? _ultimoXml;
+    readonly LinkLabel lbPasta = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 2, 0, 0) };
     readonly Button btLote = Tema.BotaoSecundario("Várias chaves");
     readonly Button btPortal = Tema.BotaoSecundario("Pelo portal");
     readonly Label lbChaveStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 6, 0, 0) };
@@ -42,7 +49,8 @@ public sealed class MainForm : Form
 
     // Ações e rodapé
     readonly Button btDanfe = Tema.BotaoPrimario("Ver DANFE");
-    readonly Button btXml = Tema.BotaoSecundario("Mostrar XML na pasta");
+    readonly Button btXml = Tema.BotaoSecundario("Abrir pasta");
+    readonly Button btSalvarXml = Tema.BotaoSecundario("Salvar XML como...");
     readonly Button btCopiar = Tema.BotaoSecundario("Copiar chave");
     readonly Label lbTotal = new() { AutoSize = true, Tag = Tema.PapelSuave, Margin = new Padding(8, 9, 0, 0) };
     readonly Button btDetalhes = Tema.BotaoLink("Mostrar detalhes");
@@ -74,16 +82,16 @@ public sealed class MainForm : Form
     void MontarTela()
     {
         // Cabeçalho
-        var cab = new Panel { Dock = DockStyle.Top, Height = 68, Padding = new Padding(20, 10, 20, 8) };
+        var cab = new Panel { Dock = DockStyle.Top, Height = 88, Padding = new Padding(20, 10, 20, 8) };
         var empresa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj });
+        empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj, lbPasta });
         var botoesCab = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
         botoesCab.Controls.AddRange(new Control[] { btTema, btConfig });
         cab.Controls.Add(empresa);
         cab.Controls.Add(botoesCab);
 
         // Bloco da chave (destaque)
-        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 104, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
+        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 150, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
         var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Tag = Tema.PapelBarra };
         var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
@@ -93,6 +101,9 @@ public sealed class MainForm : Form
         fluxoChave.Controls.Add(Tema.Titulo("Baixar uma nota pela chave de acesso"));
         fluxoChave.Controls.Add(linhaChave);
         fluxoChave.Controls.Add(lbChaveStatus);
+        foreach (var b in new[] { btResDanfe, btResPasta, btResXml, btResPdf }) b.Height = 32;
+        pnResultado.Controls.AddRange(new Control[] { btResDanfe, btResPasta, btResXml, btResPdf });
+        fluxoChave.Controls.Add(pnResultado);
         blocoChave.Controls.Add(fluxoChave);
 
         // Barra: buscar | status (ocupa o resto, corta com "...")
@@ -126,7 +137,7 @@ public sealed class MainForm : Form
         // Ações da nota selecionada
         var acoes = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(20, 10, 20, 8) };
         var fa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
-        fa.Controls.AddRange(new Control[] { btDanfe, btXml, btCopiar, lbTotal });
+        fa.Controls.AddRange(new Control[] { btDanfe, btSalvarXml, btXml, btCopiar, lbTotal });
         btDetalhes.Dock = DockStyle.Right;
         acoes.Controls.Add(fa);
         acoes.Controls.Add(btDetalhes);
@@ -173,11 +184,18 @@ public sealed class MainForm : Form
         grid.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; VerDanfe(); } };
         grid.SelectionChanged += (_, _) => AtualizarBotoesAcao();
         btDanfe.Click += (_, _) => VerDanfe();
-        btXml.Click += (_, _) => { if (Selecionada() is { } l) Process.Start("explorer.exe", $"/select,\"{l.Caminho}\""); };
+        btXml.Click += (_, _) => { if (Selecionada() is { } l) MostrarNaPasta(l.Caminho); };
+        btSalvarXml.Click += (_, _) => SalvarXmls(Selecionadas());
+        btResDanfe.Click += (_, _) => { if (_ultimoXml is not null) AbrirDanfe(_ultimoXml); };
+        btResPasta.Click += (_, _) => { if (_ultimoXml is not null) MostrarNaPasta(_ultimoXml); };
+        btResXml.Click += (_, _) => { if (_ultimoXml is not null) SalvarXmls(new() { LinhaDe(_ultimoXml) }); };
+        btResPdf.Click += (_, _) => { if (_ultimoXml is not null) SalvarPdf(_ultimoXml); };
+        lbPasta.LinkClicked += (_, _) => { if (Directory.Exists(_cfg.Pasta)) Process.Start("explorer.exe", $"\"{_cfg.Pasta}\""); };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Ver DANFE", null, (_, _) => VerDanfe());
         menu.Items.Add("Copiar chave", null, (_, _) => btCopiar.PerformClick());
-        menu.Items.Add("Mostrar XML na pasta", null, (_, _) => btXml.PerformClick());
+        menu.Items.Add("Salvar XML como...", null, (_, _) => SalvarXmls(Selecionadas()));
+        menu.Items.Add("Abrir pasta do XML", null, (_, _) => btXml.PerformClick());
         menu.Items.Add("Abrir no portal da SEFAZ", null, (_, _) => { if (Selecionada()?.Chave is { } c) AbrirPortal(c); });
         grid.ContextMenuStrip = menu;
         btCopiar.Click += (_, _) =>
@@ -291,7 +309,9 @@ public sealed class MainForm : Form
             lbEmpresa.Text = _cert.Nome;
             lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado A1 válido até {_cert.Validade:dd/MM/yyyy}";
             cbPeriodo.SelectedIndex = 4;
+            MostrarPasta();
             RecarregarLista();
+            if (_linhas.FirstOrDefault() is { } primeira) ChaveResultado("XML baixado.", primeira.Caminho);
             Status("Última busca: 10/12 13:25. A SEFAZ só permite nova busca às 14:25.");
             return;
         }
@@ -329,9 +349,18 @@ public sealed class MainForm : Form
                           + (_cert.Vencido ? "  ·  VENCIDO" : "");
             lbCnpj.ForeColor = _cert.Vencido ? Tema.Erro : Tema.TextoSuave;
         }
+        MostrarPasta();
         CarregarVerduras();
         RecarregarLista();
         AtualizarStatusConsulta();
+    }
+
+    void MostrarPasta()
+    {
+        lbPasta.Text = string.IsNullOrWhiteSpace(_cfg.Pasta) ? "Pasta dos XMLs: não escolhida" : $"XMLs salvos em: {_cfg.Pasta}";
+        lbPasta.LinkArea = new LinkArea(0, lbPasta.Text.Length);
+        lbPasta.LinkColor = lbPasta.ActiveLinkColor = lbPasta.VisitedLinkColor = Tema.Primaria;
+        lbPasta.LinkBehavior = LinkBehavior.HoverUnderline;
     }
 
     void CarregarVerduras()
@@ -438,8 +467,7 @@ public sealed class MainForm : Form
             var arm0 = new Armazenamento(pasta);
             if (Empresas.Select(e => arm0.ProcurarCompleto(e.Cnpj, chave)).FirstOrDefault(c => c is not null) is { } local)
             {
-                ChaveStatus("Essa nota já estava baixada. Abrindo o DANFE...", Tema.Sucesso);
-                AbrirDanfe(local);
+                ChaveResultado("Essa nota já estava baixada.", local);
                 return;
             }
         }
@@ -467,9 +495,8 @@ public sealed class MainForm : Form
                 switch (item.Estado)
                 {
                     case EstadoItemLote.Baixado when item.Caminho is not null:
-                        ChaveStatus("XML baixado. Abrindo o DANFE...", Tema.Sucesso);
+                        ChaveResultado("XML baixado.", item.Caminho);
                         txChave.Clear();
-                        AbrirDanfe(item.Caminho);
                         break;
                     case EstadoItemLote.CienciaRegistrada:
                         ChaveStatus("Ciência registrada. A SEFAZ ainda não liberou o XML completo; ele chega em alguns minutos pela busca de notas novas.", Tema.Alerta);
@@ -508,7 +535,7 @@ public sealed class MainForm : Form
         chave ??= Digitos(txChave.Text) is { Length: 44 } c ? c : null;
         using var f = new PortalForm(_cert.Thumbprint, new Armazenamento(_cfg.Pasta!), Empresas, chave);
         f.ShowDialog(this);
-        if (f.Salvo is { } xml) { ChaveStatus("XML salvo a partir do portal. Abrindo o DANFE...", Tema.Sucesso); AbrirDanfe(xml); }
+        if (f.Salvo is { } xml) ChaveResultado("XML salvo a partir do portal.", xml);
         RecarregarLista();
     }
 
@@ -610,12 +637,16 @@ public sealed class MainForm : Form
             btDanfe.Text = $"Gerar {n} PDF(s)";
             btXml.Enabled = btCopiar.Enabled = true;
             btCopiar.Text = $"Copiar {sel.Count} chaves";
+            btSalvarXml.Text = $"Exportar {sel.Count} XMLs";
+            btSalvarXml.Enabled = true;
             return;
         }
         btDanfe.Enabled = l?.Situacao == "XML completo";
         btXml.Enabled = btCopiar.Enabled = l is not null;
         btDanfe.Text = l?.Tipo == "CTe" ? "Ver DACTE" : "Ver DANFE";
         btCopiar.Text = "Copiar chave";
+        btSalvarXml.Text = "Salvar XML como...";
+        btSalvarXml.Enabled = l is not null;
     }
 
     void VerDanfe()
@@ -703,9 +734,60 @@ public sealed class MainForm : Form
 
     void ChaveStatus(string msg, Color cor)
     {
+        pnResultado.Visible = false;
+        _ultimoXml = null;
         lbChaveStatus.Text = msg;
         lbChaveStatus.ForeColor = cor;
         Log(msg);
+    }
+
+    /// <summary>Mostra onde o XML ficou e oferece as ações; não abre nada sozinho.</summary>
+    void ChaveResultado(string msg, string caminhoXml)
+    {
+        ChaveStatus($"{msg} Salvo em: {caminhoXml}", Tema.Sucesso);
+        _ultimoXml = caminhoXml;
+        btResDanfe.Text = caminhoXml.Contains($"{Path.DirectorySeparatorChar}CTe{Path.DirectorySeparatorChar}") ? "Abrir DACTE" : "Abrir DANFE";
+        pnResultado.Visible = true;
+        btResDanfe.Focus();
+    }
+
+    static void MostrarNaPasta(string arquivo) => Process.Start("explorer.exe", $"/select,\"{arquivo}\"");
+
+    LinhaDoc LinhaDe(string caminho) =>
+        _linhas.FirstOrDefault(l => l.Caminho == caminho) ?? new LinhaDoc("", null, null, null, null, null, "XML completo", Path.GetFileNameWithoutExtension(caminho), caminho);
+
+    /// <summary>Uma nota: "Salvar como" com nome escolhido. Várias: copia para uma pasta escolhida.</summary>
+    void SalvarXmls(List<LinhaDoc> notas)
+    {
+        if (notas.Count == 0) return;
+        if (notas.Count == 1)
+        {
+            var l = notas[0];
+            using var dlg = new SaveFileDialog { FileName = Path.GetFileName(l.Caminho), Filter = "XML (*.xml)|*.xml", Title = "Salvar XML" };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            File.Copy(l.Caminho, dlg.FileName, overwrite: true);
+            Status($"XML salvo em {dlg.FileName}", Tema.Sucesso);
+            return;
+        }
+        using var pasta = new FolderBrowserDialog { Description = $"Pasta para copiar {notas.Count} XML(s)", UseDescriptionForTitle = true };
+        if (pasta.ShowDialog(this) != DialogResult.OK) return;
+        var n = 0;
+        foreach (var l in notas)
+        {
+            try { File.Copy(l.Caminho, Path.Combine(pasta.SelectedPath, Path.GetFileName(l.Caminho)), overwrite: true); n++; }
+            catch (Exception ex) { Log($"Copiar {l.Caminho}: {ex.Message}"); }
+        }
+        Status($"{n} XML(s) copiados para {pasta.SelectedPath}", Tema.Sucesso);
+        Process.Start("explorer.exe", $"\"{pasta.SelectedPath}\"");
+    }
+
+    void SalvarPdf(string caminhoXml)
+    {
+        using var dlg = new SaveFileDialog { FileName = Path.GetFileNameWithoutExtension(caminhoXml) + ".pdf", Filter = "PDF (*.pdf)|*.pdf", Title = "Salvar DANFE em PDF" };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try { UseWaitCursor = true; Documentos.GerarPdf(caminhoXml, dlg.FileName, _verduras); Status($"PDF salvo em {dlg.FileName}", Tema.Sucesso); }
+        catch (Exception ex) { MessageBox.Show(this, $"Não consegui gerar o PDF: {ex.Message}", Text); }
+        finally { UseWaitCursor = false; }
     }
 
     void Log(string msg) => txLog.AppendText($"{DateTime.Now:HH:mm:ss}  {msg}{Environment.NewLine}");

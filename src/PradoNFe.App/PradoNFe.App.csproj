@@ -6,7 +6,7 @@
     <AssemblyName>PradoNFe</AssemblyName>
     <RootNamespace>PradoNFe.App</RootNamespace>
     <Product>Prado NF-e</Product>
-    <Version>0.0.4</Version>
+    <Version>0.0.5</Version>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
     <!-- .exe portátil: um arquivo só, com o .NET embutido -->
