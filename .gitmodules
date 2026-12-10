@@ -1,0 +1,4 @@
+[submodule "lib/zeusfiscal"]
+	path = lib/zeusfiscal
+	url = https://github.com/Hercules-NET/ZeusFiscal
+	shallow = true

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PradoNFe.Core/PradoNFe.Core.csproj" />
+    <ProjectReference Include="../../lib/zeusfiscal/NFe.Servicos/NFe.Servicos.csproj" />
+    <ProjectReference Include="../../lib/zeusfiscal/CTe.Servicos/CTe.Servicos.csproj" />
+  </ItemGroup>
+</Project>
