@@ -58,6 +58,22 @@ public sealed class Armazenamento
         };
     }
 
+    /// <summary>Procura o XML completo de uma chave já baixada (NF-e ou CT-e). Null se não houver.</summary>
+    public string? ProcurarCompleto(string cnpj, string chave)
+    {
+        foreach (var tipo in new[] { "NFe", "CTe" })
+        {
+            var dir = Path.Combine(Raiz, cnpj, tipo);
+            if (!Directory.Exists(dir)) continue;
+            foreach (var mes in Directory.EnumerateDirectories(dir))
+            {
+                var arq = Path.Combine(mes, chave + ".xml");
+                if (File.Exists(arq)) return arq;
+            }
+        }
+        return null;
+    }
+
     public void Log(string mensagem)
     {
         Directory.CreateDirectory(PastaInterna);

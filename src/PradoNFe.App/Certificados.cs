@@ -42,15 +42,17 @@ public static class Certificados
                 foreach (var c in store.Certificates)
                 {
                     if (!c.HasPrivateKey) continue;
+                    var cnpj = CnpjDo(c);
+                    if (cnpj is null) continue; // só e-CNPJ ICP-Brasil (ignora localhost, certificados de VPN etc.)
                     var (tipo, exportavel) = TipoChave(c);
-                    lista.Add(new InfoCertificado(c.Thumbprint, NomeCurto(c), CnpjDo(c), c.NotAfter, tipo, exportavel, nome));
+                    lista.Add(new InfoCertificado(c.Thumbprint, NomeCurto(c), cnpj, c.NotAfter, tipo, exportavel, nome));
                 }
             }
             catch { /* repositório inacessível sem admin: ignora */ }
         }
         return lista
             .GroupBy(i => i.Thumbprint).Select(g => g.First())
-            .OrderBy(i => i.Cnpj is null).ThenBy(i => i.Vencido).ThenBy(i => i.Nome)
+            .OrderBy(i => i.Vencido).ThenBy(i => i.Nome)
             .ToList();
     }
 
@@ -83,32 +85,46 @@ public static class Certificados
         return i > 0 ? cn[..i] : cn;
     }
 
+    /// <summary>Provedores de chave que guardam a chave no próprio Windows (software) = certificado A1.</summary>
+    static readonly string[] ProvedoresSoftware =
+    {
+        "Microsoft Software Key Storage Provider",
+        "Microsoft Enhanced Cryptographic Provider",
+        "Microsoft Enhanced RSA and AES Cryptographic Provider",
+        "Microsoft Strong Cryptographic Provider",
+        "Microsoft Base Cryptographic Provider",
+        "Microsoft RSA SChannel Cryptographic Provider",
+        "Microsoft Platform Crypto Provider", // TPM do próprio PC: sem token, roda sem PIN
+    };
+
+    public static bool ProvedorEhSoftware(string? provedor) =>
+        !string.IsNullOrWhiteSpace(provedor) &&
+        ProvedoresSoftware.Any(p => provedor.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>A1 = chave em software (no Windows). A3 = chave em token/cartão.</summary>
     static (string Tipo, bool Exportavel) TipoChave(X509Certificate2 c)
     {
         try
         {
+            // No .NET moderno, mesmo chaves CAPI (CSP) chegam como RSACng; o nome do provedor é o que decide.
             using var rsa = c.GetRSAPrivateKey();
+            string? prov = null;
+            bool exp = false, hardware = false;
             switch (rsa)
             {
                 case RSACng cng:
-                {
-                    var prov = cng.Key.Provider?.Provider ?? "";
-                    var exp = cng.Key.ExportPolicy.HasFlag(CngExportPolicies.AllowExport)
-                           || cng.Key.ExportPolicy.HasFlag(CngExportPolicies.AllowPlaintextExport);
-                    var software = prov.Contains("Software", StringComparison.OrdinalIgnoreCase)
-                                || prov.Contains("Platform", StringComparison.OrdinalIgnoreCase);
-                    return (software ? "A1" : $"A3 ({prov})", exp);
-                }
+                    prov = cng.Key.Provider?.Provider;
+                    exp = cng.Key.ExportPolicy.HasFlag(CngExportPolicies.AllowExport)
+                       || cng.Key.ExportPolicy.HasFlag(CngExportPolicies.AllowPlaintextExport);
+                    break;
                 case RSACryptoServiceProvider csp:
-                {
-                    var info = csp.CspKeyContainerInfo;
-                    var hw = info.HardwareDevice || info.Removable;
-                    return (hw ? $"A3 ({info.ProviderName})" : "A1", info.Exportable);
-                }
-                default:
-                    return ("A1?", false);
+                    prov = csp.CspKeyContainerInfo.ProviderName;
+                    exp = csp.CspKeyContainerInfo.Exportable;
+                    hardware = csp.CspKeyContainerInfo.HardwareDevice;
+                    break;
             }
+            if (!hardware && ProvedorEhSoftware(prov)) return ("A1", exp);
+            return (prov is null ? "A3?" : $"A3 ({prov})", exp);
         }
         catch (Exception)
         {

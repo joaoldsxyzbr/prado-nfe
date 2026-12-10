@@ -10,6 +10,8 @@ public sealed record ResultadoSincronizacao(
     string Mensagem,
     DateTimeOffset? ProximaConsultaPermitida);
 
+public sealed record ResultadoChave(bool Sucesso, bool Completo, string Mensagem, string? Caminho);
+
 public sealed record ResultadoCiencia(int Registradas, int Falhas, int Restantes);
 
 /// <summary>
@@ -180,19 +182,36 @@ public sealed class Sincronizador
         return new(ok, falhas, est.CienciaPendente.Count);
     }
 
+    /// <summary>Registra a Ciência da Operação de uma chave específica, na hora.</summary>
+    public RespostaEvento RegistrarCiencia(string cnpj, string chave)
+    {
+        var est = _estado.Obter(cnpj, TipoDoc.NFe);
+        var r = _sefaz.CienciaDaOperacao(cnpj, chave);
+        _arm.Log($"{cnpj} ciência {chave} -> {r.CStat} {r.XMotivo}");
+        if (CienciaOk.Contains(r.CStat))
+        {
+            est.CienciaRegistrada.Add(chave);
+            est.CienciaPendente.Remove(chave);
+            _estado.Salvar();
+        }
+        return r;
+    }
+
+    public static bool CienciaFoiAceita(int cStat) => CienciaOk.Contains(cStat);
+
     /// <summary>Fallback 1: baixa uma NF-e pela chave de acesso (consChNFe), sem captcha.</summary>
-    public (bool Sucesso, string Mensagem, string? Caminho) BaixarPorChave(string cnpj, int codigoUf, string chave)
+    public ResultadoChave BaixarPorChave(string cnpj, int codigoUf, string chave)
     {
         chave = new string(chave.Where(char.IsDigit).ToArray());
         if (chave.Length != 44)
-            return (false, "A chave de acesso precisa ter 44 dígitos.", null);
+            return new(false, false, "A chave de acesso precisa ter 44 dígitos.", null);
         if (chave.Substring(20, 2) == "57")
-            return (false, "Essa chave é de CT-e. A SEFAZ não oferece consulta de CT-e por chave neste serviço; use o portal.", null);
+            return new(false, false, "Essa chave é de CT-e. A SEFAZ não oferece download de CT-e pela chave; ele chega pela busca normal de notas novas.", null);
 
         var r = _sefaz.ConsultaChaveNFe(cnpj, codigoUf, chave);
         _arm.Log($"{cnpj} consChNFe {chave} -> {r.CStat} {r.XMotivo} ({r.Documentos.Count} docs)");
         if (r.CStat != 138 || r.Documentos.Count == 0)
-            return (false, $"SEFAZ: {r.CStat} - {r.XMotivo}", null);
+            return new(false, false, $"SEFAZ: {r.CStat} - {r.XMotivo}", null);
 
         string? caminho = null;
         var est = _estado.Obter(cnpj, TipoDoc.NFe);
@@ -207,8 +226,8 @@ public sealed class Sincronizador
         _estado.Salvar();
 
         return soResumo
-            ? (true, "Veio só o resumo. A Ciência da Operação foi colocada na fila; o XML completo chega depois.", caminho)
-            : (true, "XML completo baixado.", caminho);
+            ? new(true, false, "A SEFAZ entregou só o resumo desta nota.", caminho)
+            : new(true, true, "XML completo baixado.", caminho);
     }
 
     bool JaTemCompleto(string cnpj, DocSalvo resumo)

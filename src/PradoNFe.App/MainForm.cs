@@ -10,286 +10,514 @@ public sealed class MainForm : Form
     readonly Documentos _docs = new();
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5 * 60 * 1000 };
     bool _ocupado;
-
-    // Controles
-    readonly ComboBox cbCert = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    readonly Button btRecarregarCert = new() { Text = "Recarregar", AutoSize = true };
-    readonly ComboBox cbUf = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
-    readonly TextBox txCnpj = new() { Width = 140, PlaceholderText = "CNPJ (se não detectar)" };
-    readonly TextBox txPasta = new() { Dock = DockStyle.Fill, ReadOnly = true };
-    readonly Button btPasta = new() { Text = "Escolher...", AutoSize = true };
-    readonly Button btAbrirPasta = new() { Text = "Abrir pasta", AutoSize = true };
-    readonly CheckBox ckNFe = new() { Text = "NF-e", AutoSize = true };
-    readonly CheckBox ckCTe = new() { Text = "CT-e", AutoSize = true };
-    readonly CheckBox ckCiencia = new() { Text = "Ciência automática (para obter XML completo)", AutoSize = true };
-    readonly CheckBox ckAuto = new() { Text = "Baixar sozinho enquanto aberto", AutoSize = true };
-    readonly Button btBaixar = new() { Text = "Baixar agora", AutoSize = true, Font = new Font(SystemFonts.DefaultFont, FontStyle.Bold) };
-    readonly Button btChave = new() { Text = "Baixar por chave...", AutoSize = true };
-    readonly TextBox txFiltro = new() { Width = 260, PlaceholderText = "Filtrar por emitente, número ou chave" };
-    readonly Label lbTotal = new() { AutoSize = true, Padding = new Padding(8, 6, 0, 0) };
-    readonly DataGridView grid = new()
-    {
-        Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoGenerateColumns = false, RowHeadersVisible = false,
-        MultiSelect = false,
-    };
-    readonly TextBox txLog = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
     List<LinhaDoc> _linhas = new();
+    InfoCertificado? _cert;
+
+    // Cabeçalho
+    readonly Label lbEmpresa = new() { AutoSize = true, Font = Tema.FonteEmpresa, ForeColor = Tema.Texto };
+    readonly Label lbCnpj = new() { AutoSize = true, ForeColor = Tema.TextoSuave };
+    readonly Button btConfig = Tema.BotaoSecundario("Configurações");
+
+    // Chave
+    readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 560, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
+    readonly Button btChave = Tema.BotaoPrimario("Baixar e ver DANFE");
+    readonly Label lbChaveStatus = new() { AutoSize = true, ForeColor = Tema.TextoSuave, Margin = new Padding(0, 6, 0, 0) };
+
+    // Barra de busca
+    readonly Button btBuscar = Tema.BotaoPrimario("Buscar notas novas");
+    readonly Label lbStatus = new() { AutoSize = true, ForeColor = Tema.TextoSuave, Margin = new Padding(8, 9, 0, 0) };
+    readonly ComboBox cbTipo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+    readonly ComboBox cbPeriodo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
+    readonly TextBox txFiltro = new() { Width = 240, PlaceholderText = "Pesquisar emitente, nº ou CNPJ" };
+
+    // Lista
+    readonly DataGridView grid = new();
+    readonly Label lbVazio = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Tema.TextoSuave, Font = Tema.FonteGrande, BackColor = Tema.Fundo };
+
+    // Ações e rodapé
+    readonly Button btDanfe = Tema.BotaoSecundario("Ver DANFE");
+    readonly Button btXml = Tema.BotaoSecundario("Mostrar XML na pasta");
+    readonly Button btCopiar = Tema.BotaoSecundario("Copiar chave");
+    readonly Label lbTotal = new() { AutoSize = true, ForeColor = Tema.TextoSuave, Margin = new Padding(8, 9, 0, 0) };
+    readonly Button btDetalhes = Tema.BotaoLink("Mostrar detalhes");
+    readonly TextBox txLog = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, BackColor = Tema.FundoBarra, Font = new Font("Consolas", 9F) };
+    readonly Panel pnLog = new() { Dock = DockStyle.Bottom, Height = 140, Visible = false, Padding = new Padding(12, 4, 12, 4), BackColor = Tema.FundoBarra };
 
     public MainForm()
     {
         Text = "Prado NF-e";
-        Width = 1100; Height = 720;
+        Font = Tema.Fonte;
+        BackColor = Tema.Fundo;
+        Width = 1180; Height = 760;
+        MinimumSize = new Size(900, 560);
         StartPosition = FormStartPosition.CenterScreen;
+        KeyPreview = true;
+
         MontarTela();
-        CarregarValores();
-        _timer.Tick += async (_, _) => { if (ckAuto.Checked) await Baixar(automatico: true); };
+        Shown += (_, _) => Iniciar();
+        _timer.Tick += async (_, _) => { if (_cfg.Automatico) await Buscar(automatico: true); };
         _timer.Start();
     }
 
+    // ---------------- Tela ----------------
+
     void MontarTela()
     {
-        var topo = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Padding = new Padding(8) };
-        topo.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        topo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        topo.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        // Cabeçalho
+        var cab = new Panel { Dock = DockStyle.Top, Height = 68, Padding = new Padding(20, 10, 20, 8), BackColor = Tema.Fundo };
+        var empresa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj });
+        btConfig.Dock = DockStyle.Right;
+        cab.Controls.Add(empresa);
+        cab.Controls.Add(btConfig);
 
-        topo.Controls.Add(Rotulo("Certificado:"), 0, 0);
-        topo.Controls.Add(cbCert, 1, 0);
-        topo.Controls.Add(btRecarregarCert, 2, 0);
+        // Bloco da chave (destaque)
+        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 112, Padding = new Padding(20, 12, 20, 8), BackColor = Tema.FundoBarra };
+        var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        txChave.Margin = new Padding(0, 0, 8, 0);
+        btChave.Height = txChave.PreferredHeight + 2;
+        linhaChave.Controls.AddRange(new Control[] { txChave, btChave });
+        fluxoChave.Controls.Add(Tema.Titulo("Baixar uma nota pela chave de acesso"));
+        fluxoChave.Controls.Add(linhaChave);
+        fluxoChave.Controls.Add(lbChaveStatus);
+        blocoChave.Controls.Add(fluxoChave);
 
-        var linhaUf = Fluxo(Rotulo("UF da empresa:"), cbUf, Rotulo("CNPJ:"), txCnpj);
-        topo.Controls.Add(Rotulo("Empresa:"), 0, 1);
-        topo.Controls.Add(linhaUf, 1, 1);
+        // Barra: buscar + filtros
+        var barra = new Panel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 8), BackColor = Tema.Fundo };
+        var esq = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
+        esq.Controls.AddRange(new Control[] { btBuscar, lbStatus });
+        var dir = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
+        foreach (var c in new Control[] { cbTipo, cbPeriodo, txFiltro }) c.Margin = new Padding(8, 5, 0, 0);
+        dir.Controls.AddRange(new Control[] { cbTipo, cbPeriodo, txFiltro });
+        barra.Controls.Add(esq);
+        barra.Controls.Add(dir);
 
-        topo.Controls.Add(Rotulo("Pasta dos XMLs:"), 0, 2);
-        topo.Controls.Add(txPasta, 1, 2);
-        topo.Controls.Add(Fluxo(btPasta, btAbrirPasta), 2, 2);
+        // Lista
+        ConfigurarGrid();
+        var area = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 0, 20, 0), BackColor = Tema.Fundo };
+        area.Controls.Add(grid);
+        area.Controls.Add(lbVazio);
 
-        topo.Controls.Add(Rotulo("Baixar:"), 0, 3);
-        topo.Controls.Add(Fluxo(ckNFe, ckCTe, ckCiencia, ckAuto), 1, 3);
+        // Ações da nota selecionada
+        var acoes = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(20, 10, 20, 8), BackColor = Tema.Fundo };
+        var fa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
+        fa.Controls.AddRange(new Control[] { btDanfe, btXml, btCopiar, lbTotal });
+        btDetalhes.Dock = DockStyle.Right;
+        acoes.Controls.Add(fa);
+        acoes.Controls.Add(btDetalhes);
 
-        topo.Controls.Add(Fluxo(btBaixar, btChave, txFiltro, lbTotal), 1, 4);
+        pnLog.Controls.Add(txLog);
+
+        Controls.Add(area);
+        Controls.Add(acoes);
+        Controls.Add(pnLog);
+        Controls.Add(barra);
+        Controls.Add(blocoChave);
+        Controls.Add(cab);
+
+        cbTipo.Items.AddRange(new object[] { "Todas", "NF-e", "CT-e" });
+        cbTipo.SelectedIndex = 0;
+        cbPeriodo.Items.AddRange(new object[] { "Últimos 30 dias", "Este mês", "Mês passado", "Últimos 90 dias", "Tudo" });
+        cbPeriodo.SelectedIndex = 0;
+
+        // Eventos
+        btConfig.Click += (_, _) => AbrirConfiguracoes();
+        btBuscar.Click += async (_, _) => await Buscar(automatico: false);
+        btChave.Click += async (_, _) => await BaixarChave();
+        txChave.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await BaixarChave(); } };
+        txChave.TextChanged += async (_, _) =>
+        {
+            // Colou uma chave completa? Já baixa sem precisar clicar.
+            if (Digitos(txChave.Text).Length == 44 && !_ocupado && txChave.Focused) await BaixarChave();
+        };
+        cbTipo.SelectedIndexChanged += (_, _) => AplicarFiltro();
+        cbPeriodo.SelectedIndexChanged += (_, _) => AplicarFiltro();
+        txFiltro.TextChanged += (_, _) => AplicarFiltro();
+        grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) VerDanfe(); };
+        grid.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; VerDanfe(); } };
+        grid.SelectionChanged += (_, _) => AtualizarBotoesAcao();
+        btDanfe.Click += (_, _) => VerDanfe();
+        btXml.Click += (_, _) => { if (Selecionada() is { } l) Process.Start("explorer.exe", $"/select,\"{l.Caminho}\""); };
+        btCopiar.Click += (_, _) => { if (Selecionada()?.Chave is { } c) { Clipboard.SetText(c); Status($"Chave copiada."); } };
+        btDetalhes.Click += (_, _) =>
+        {
+            pnLog.Visible = !pnLog.Visible;
+            btDetalhes.Text = pnLog.Visible ? "Esconder detalhes" : "Mostrar detalhes";
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.F5) { e.SuppressKeyPress = true; _ = Buscar(automatico: false); }
+            if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
+        };
+    }
+
+    void ConfigurarGrid()
+    {
+        grid.Dock = DockStyle.Fill;
+        grid.ReadOnly = true;
+        grid.AllowUserToAddRows = grid.AllowUserToDeleteRows = grid.AllowUserToResizeRows = false;
+        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        grid.MultiSelect = false;
+        grid.AutoGenerateColumns = false;
+        grid.RowHeadersVisible = false;
+        grid.BorderStyle = BorderStyle.None;
+        grid.BackgroundColor = Tema.Fundo;
+        grid.GridColor = Tema.Borda;
+        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        grid.EnableHeadersVisualStyles = false;
+        grid.ColumnHeadersHeight = 36;
+        grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+        {
+            BackColor = Tema.Fundo, ForeColor = Tema.TextoSuave, Font = Tema.FonteTitulo,
+            SelectionBackColor = Tema.Fundo, Padding = new Padding(6, 0, 6, 0),
+        };
+        grid.DefaultCellStyle = new DataGridViewCellStyle
+        {
+            BackColor = Tema.Fundo, ForeColor = Tema.Texto, SelectionBackColor = Tema.Selecao,
+            SelectionForeColor = Tema.Texto, Padding = new Padding(6, 0, 6, 0),
+        };
+        grid.AlternatingRowsDefaultCellStyle.BackColor = Tema.LinhaAlternada;
+        grid.RowTemplate.Height = 34;
+        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
         grid.Columns.AddRange(
-            Col("Tipo", nameof(LinhaDoc.Tipo), 50),
-            Col("Emissão", nameof(LinhaDoc.Data), 120, "dd/MM/yyyy HH:mm"),
-            Col("Número", nameof(LinhaDoc.Numero), 80),
-            Col("Emitente", nameof(LinhaDoc.Emitente), 300),
-            Col("CNPJ emitente", nameof(LinhaDoc.CnpjEmitente), 120),
-            Col("Valor", nameof(LinhaDoc.Valor), 100, "N2"),
-            Col("Situação", nameof(LinhaDoc.Situacao), 110),
-            Col("Chave", nameof(LinhaDoc.Chave), 330));
-        grid.Columns[5].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            Col("Emissão", nameof(LinhaDoc.Data), 14, "dd/MM/yyyy"),
+            Col("Emitente", nameof(LinhaDoc.Emitente), 40),
+            Col("Número", nameof(LinhaDoc.Numero), 10),
+            Col("Valor (R$)", nameof(LinhaDoc.Valor), 14, "N2", direita: true),
+            Col("Tipo", nameof(LinhaDoc.Tipo), 8),
+            Col("Situação", nameof(LinhaDoc.Situacao), 14));
 
-        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 420 };
-        split.Panel1.Controls.Add(grid);
-        split.Panel2.Controls.Add(txLog);
-
-        var dica = new Label
+        grid.CellFormatting += (_, e) =>
         {
-            Dock = DockStyle.Bottom, AutoSize = false, Height = 22, Padding = new Padding(8, 4, 0, 0),
-            Text = "Dois cliques numa nota abrem o DANFE/DACTE. Botão direito: abrir o XML na pasta.",
+            if (e.RowIndex < 0 || grid.Columns[e.ColumnIndex].DataPropertyName != nameof(LinhaDoc.Situacao)) return;
+            var s = e.Value as string ?? "";
+            e.CellStyle!.ForeColor = s.StartsWith("Cancel") ? Tema.Erro : s == "XML completo" ? Tema.Sucesso : Tema.Alerta;
+            if (s == "XML completo") e.Value = "Completo";
+            else if (s == "Só resumo") e.Value = "Aguardando XML";
         };
+    }
 
-        Controls.Add(split);
-        Controls.Add(dica);
-        Controls.Add(topo);
-
-        btRecarregarCert.Click += (_, _) => CarregarCertificados();
-        btPasta.Click += (_, _) => EscolherPasta();
-        btAbrirPasta.Click += (_, _) => { if (Directory.Exists(txPasta.Text)) Process.Start("explorer.exe", txPasta.Text); };
-        btBaixar.Click += async (_, _) => await Baixar(automatico: false);
-        btChave.Click += async (_, _) => await BaixarPorChave();
-        txFiltro.TextChanged += (_, _) => AplicarFiltro();
-        grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) AbrirPdf(); };
-        grid.CellMouseUp += (_, e) =>
+    static DataGridViewTextBoxColumn Col(string titulo, string prop, int peso, string? formato = null, bool direita = false)
+    {
+        var c = new DataGridViewTextBoxColumn { HeaderText = titulo, DataPropertyName = prop, FillWeight = peso, SortMode = DataGridViewColumnSortMode.NotSortable };
+        if (formato is not null) c.DefaultCellStyle.Format = formato;
+        if (direita)
         {
-            if (e.Button != MouseButtons.Right || e.RowIndex < 0) return;
-            grid.Rows[e.RowIndex].Selected = true;
-            if (grid.Rows[e.RowIndex].DataBoundItem is LinhaDoc l)
-                Process.Start("explorer.exe", $"/select,\"{l.Caminho}\"");
-        };
-        cbCert.SelectedIndexChanged += (_, _) => { AtualizarCnpjDetectado(); SalvarValores(); RecarregarLista(); };
-        foreach (var c in new Control[] { cbUf, txCnpj, ckNFe, ckCTe, ckCiencia, ckAuto })
-        {
-            if (c is CheckBox ck) ck.CheckedChanged += (_, _) => SalvarValores();
-            else if (c is ComboBox cb) cb.SelectedIndexChanged += (_, _) => SalvarValores();
-            else c.Leave += (_, _) => { SalvarValores(); RecarregarLista(); };
+            c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
         }
+        return c;
     }
 
-    void CarregarValores()
+    // ---------------- Fluxo ----------------
+
+    /// <summary>Modo de demonstração (usado só para capturas de tela no CI): --demo &lt;pasta&gt; &lt;cnpj&gt;.</summary>
+    public (string Pasta, string Cnpj)? Demo { get; init; }
+
+    void Iniciar()
     {
-        foreach (var (cod, sigla) in Configuracao.Ufs) cbUf.Items.Add(new ItemUf(cod, sigla));
-        cbUf.SelectedItem = cbUf.Items.Cast<ItemUf>().FirstOrDefault(u => u.Codigo == _cfg.CodigoUf);
-        txCnpj.Text = _cfg.CnpjManual ?? "";
-        txPasta.Text = _cfg.Pasta ?? "";
-        ckNFe.Checked = _cfg.BaixarNFe;
-        ckCTe.Checked = _cfg.BaixarCTe;
-        ckCiencia.Checked = _cfg.CienciaAutomatica;
-        ckAuto.Checked = _cfg.Automatico;
-        CarregarCertificados();
-        RecarregarLista();
+        if (Demo is { } d)
+        {
+            _cfg.Pasta = d.Pasta;
+            _cert = new InfoCertificado("DEMO", "EMPRESA DEMONSTRAÇÃO LTDA", d.Cnpj, DateTime.Today.AddYears(1), "A1", false, "Usuário");
+            lbEmpresa.Text = _cert.Nome;
+            lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado A1 válido até {_cert.Validade:dd/MM/yyyy}";
+            cbPeriodo.SelectedIndex = 4;
+            RecarregarLista();
+            Status("Última busca: 10/12 13:25. A SEFAZ só permite nova busca às 14:25.");
+            return;
+        }
+        if (!ConfiguracaoCompleta())
+        {
+            Status("Vamos configurar: escolha o certificado e a pasta dos XMLs.");
+            AbrirConfiguracoes();
+        }
+        else AplicarConfiguracao();
     }
 
-    void SalvarValores()
+    bool ConfiguracaoCompleta() =>
+        !string.IsNullOrWhiteSpace(_cfg.Thumbprint) && !string.IsNullOrWhiteSpace(_cfg.Pasta)
+        && Certificados.Listar().Any(c => c.Thumbprint == _cfg.Thumbprint);
+
+    void AbrirConfiguracoes()
     {
-        _cfg.Thumbprint = (cbCert.SelectedItem as InfoCertificado)?.Thumbprint ?? _cfg.Thumbprint;
-        _cfg.CodigoUf = (cbUf.SelectedItem as ItemUf)?.Codigo ?? _cfg.CodigoUf;
-        _cfg.CnpjManual = string.IsNullOrWhiteSpace(txCnpj.Text) ? null : Digitos(txCnpj.Text);
-        _cfg.Pasta = string.IsNullOrWhiteSpace(txPasta.Text) ? null : txPasta.Text;
-        _cfg.BaixarNFe = ckNFe.Checked;
-        _cfg.BaixarCTe = ckCTe.Checked;
-        _cfg.CienciaAutomatica = ckCiencia.Checked;
-        _cfg.Automatico = ckAuto.Checked;
-        _cfg.Salvar();
+        using var f = new ConfigForm(_cfg);
+        f.ShowDialog(this);
+        AplicarConfiguracao();
     }
 
-    void CarregarCertificados()
+    void AplicarConfiguracao()
     {
-        cbCert.Items.Clear();
-        var certs = Certificados.Listar();
-        foreach (var c in certs) cbCert.Items.Add(c);
-        cbCert.SelectedItem = certs.FirstOrDefault(c => c.Thumbprint == _cfg.Thumbprint) ?? certs.FirstOrDefault();
-        if (certs.Count == 0)
-            Log("Nenhum certificado com chave privada encontrado no Windows. Se for A3, conecte o token e clique em Recarregar.");
+        _cert = Certificados.Listar().FirstOrDefault(c => c.Thumbprint == _cfg.Thumbprint);
+        if (_cert is null)
+        {
+            lbEmpresa.Text = "Nenhum certificado escolhido";
+            lbCnpj.Text = "Clique em Configurações";
+        }
         else
-            foreach (var c in certs)
-                Log($"Certificado: {c.Nome} | CNPJ {c.Cnpj ?? "não detectado"} | {c.Tipo} | chave {(c.Exportavel ? "exportável" : "não exportável")} | vence {c.Validade:dd/MM/yyyy} | repositório: {c.Local}");
-    }
-
-    void AtualizarCnpjDetectado()
-    {
-        if (cbCert.SelectedItem is InfoCertificado c && c.Cnpj is not null && string.IsNullOrWhiteSpace(_cfg.CnpjManual))
-            txCnpj.PlaceholderText = c.Cnpj;
-    }
-
-    string? CnpjAtual()
-    {
-        var manual = Digitos(txCnpj.Text);
-        if (manual.Length is 11 or 14) return manual;
-        return (cbCert.SelectedItem as InfoCertificado)?.Cnpj;
-    }
-
-    void EscolherPasta()
-    {
-        using var dlg = new FolderBrowserDialog { Description = "Pasta onde os XMLs serão salvos", UseDescriptionForTitle = true, SelectedPath = txPasta.Text };
-        if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        txPasta.Text = dlg.SelectedPath;
-        SalvarValores();
+        {
+            lbEmpresa.Text = _cert.Nome;
+            lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado {(_cert.Tipo.StartsWith("A1") ? "A1" : "A3")} válido até {_cert.Validade:dd/MM/yyyy}"
+                          + (_cert.Vencido ? "  ·  VENCIDO" : "");
+            lbCnpj.ForeColor = _cert.Vencido ? Tema.Erro : Tema.TextoSuave;
+        }
         RecarregarLista();
+        AtualizarStatusConsulta();
     }
 
-    (Sincronizador S, string Cnpj, int Uf)? Preparar(bool silencioso)
+    (Sincronizador S, Armazenamento A, string Cnpj, int Uf)? Preparar(bool silencioso)
     {
         string? erro = null;
-        var cnpj = CnpjAtual();
-        if (cbCert.SelectedItem is not InfoCertificado info) erro = "Escolha o certificado.";
-        else if (info.Vencido) erro = "O certificado escolhido está vencido.";
-        else if (string.IsNullOrWhiteSpace(txPasta.Text)) erro = "Escolha a pasta onde salvar os XMLs.";
-        else if (cnpj is null) erro = "Não consegui ler o CNPJ do certificado. Digite o CNPJ.";
-        if (erro is not null) { if (!silencioso) MessageBox.Show(this, erro, Text); else Log(erro); return null; }
+        if (_cert is null || string.IsNullOrWhiteSpace(_cfg.Pasta)) erro = "Falta configurar o certificado e a pasta. Clique em Configurações.";
+        else if (_cert.Vencido) erro = "O certificado está vencido.";
+        if (erro is not null) { if (silencioso) Log(erro); else MessageBox.Show(this, erro, Text); return null; }
 
-        var cert = Certificados.Abrir(((InfoCertificado)cbCert.SelectedItem!).Thumbprint);
-        if (cert is null) { Log("Certificado não encontrado no Windows. Clique em Recarregar."); return null; }
+        var cert = Certificados.Abrir(_cert!.Thumbprint);
+        if (cert is null) { Status("Certificado não encontrado no Windows. Abra Configurações e recarregue.", Tema.Erro); return null; }
 
-        var arm = new Armazenamento(txPasta.Text);
+        var arm = new Armazenamento(_cfg.Pasta!);
         var estado = new EstadoStore(arm.PastaInterna);
         var gateway = new ZeusSefazGateway(cert, _cfg.ValidarCertificadoServidor);
-        return (new Sincronizador(gateway, arm, estado), cnpj!, (cbUf.SelectedItem as ItemUf)?.Codigo ?? 35);
+        return (new Sincronizador(gateway, arm, estado), arm, _cert.Cnpj!, _cfg.CodigoUf);
     }
 
-    async Task Baixar(bool automatico)
+    async Task Buscar(bool automatico)
     {
         if (_ocupado) return;
         var p = Preparar(silencioso: automatico);
         if (p is null) return;
-        var (s, cnpj, uf) = p.Value;
-        var tipos = new List<TipoDoc>();
-        if (ckNFe.Checked) tipos.Add(TipoDoc.NFe);
-        if (ckCTe.Checked) tipos.Add(TipoDoc.CTe);
-        var ciencia = ckCiencia.Checked;
+        var (s, _, cnpj, uf) = p.Value;
 
-        await Executar(async prog =>
+        var tipos = new List<TipoDoc>();
+        if (_cfg.BaixarNFe) tipos.Add(TipoDoc.NFe);
+        if (_cfg.BaixarCTe) tipos.Add(TipoDoc.CTe);
+
+        await Ocupado("Buscando notas novas na SEFAZ...", async prog =>
         {
+            int novos = 0, consultou = 0;
+            var avisos = new List<string>();
             foreach (var t in tipos)
             {
-                try { await Task.Run(() => s.Sincronizar(cnpj, uf, t, prog)); }
-                catch (Exception ex) { prog.Report($"{t}: erro de comunicação: {Explicar(ex)}"); }
+                try
+                {
+                    var r = await Task.Run(() => s.Sincronizar(cnpj, uf, t, prog));
+                    if (r.Consultou) consultou++;
+                    novos += r.NovosCompletos + r.NovosResumos;
+                    if (r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add(r.Mensagem);
+                }
+                catch (Exception ex) { avisos.Add($"{t}: {Explicar(ex)}"); prog.Report($"{t}: erro: {Explicar(ex)}"); }
             }
-            if (ciencia && tipos.Contains(TipoDoc.NFe))
+            if (_cfg.CienciaAutomatica && tipos.Contains(TipoDoc.NFe))
             {
                 try { await Task.Run(() => s.EnviarCiencias(cnpj, prog)); }
                 catch (Exception ex) { prog.Report($"Ciência: erro: {Explicar(ex)}"); }
             }
+
+            if (avisos.Count > 0) Status(string.Join("  ", avisos), Tema.Erro);
+            else if (consultou == 0) Status(MensagemEspera() + " Para uma nota específica, use a chave acima.", Tema.Alerta);
+            else Status(novos == 0 ? "Tudo em dia. Nenhuma nota nova." : $"{novos} nota(s) nova(s) baixada(s).", Tema.Sucesso);
         });
     }
 
-    async Task BaixarPorChave()
+    async Task BaixarChave()
     {
-        var chave = Perguntar("Baixar por chave de acesso", "Cole a chave de acesso da NF-e (44 dígitos):");
-        if (string.IsNullOrWhiteSpace(chave)) return;
+        if (_ocupado) return;
+        var chave = Digitos(txChave.Text);
+        if (chave.Length != 44) { ChaveStatus("A chave de acesso tem 44 números. Confira se copiou inteira.", Tema.Erro); return; }
+
+        // 1) Já temos? Abre na hora, sem consultar a SEFAZ.
+        if (_cert?.Cnpj is { } cnpjLocal && _cfg.Pasta is { } pasta
+            && new Armazenamento(pasta).ProcurarCompleto(cnpjLocal, chave) is { } local)
+        {
+            ChaveStatus("Essa nota já estava baixada. Abrindo o DANFE...", Tema.Sucesso);
+            AbrirDanfe(local);
+            return;
+        }
+
+        if (chave.Substring(20, 2) == "57")
+        {
+            ChaveStatus("Essa chave é de CT-e. A SEFAZ não libera CT-e pela chave; ele chega pelo botão \"Buscar notas novas\".", Tema.Alerta);
+            return;
+        }
+
         var p = Preparar(silencioso: false);
         if (p is null) return;
-        var (s, cnpj, uf) = p.Value;
-        await Executar(async prog =>
+        var (s, _, cnpj, uf) = p.Value;
+
+        await Ocupado("Baixando a nota pela chave...", async prog =>
         {
             try
             {
+                ChaveStatus("Consultando a SEFAZ...", Tema.TextoSuave);
                 var r = await Task.Run(() => s.BaixarPorChave(cnpj, uf, chave));
-                prog.Report($"Chave {Digitos(chave)}: {r.Mensagem}");
-                if (!r.Sucesso) MessageBox.Show(this, r.Mensagem, Text);
+                if (!r.Sucesso) { ChaveStatus(r.Mensagem, Tema.Erro); return; }
+
+                if (!r.Completo)
+                {
+                    // 2) Só veio o resumo: dá ciência e tenta de novo uma vez.
+                    ChaveStatus("A SEFAZ mandou só o resumo. Registrando ciência para liberar o XML...", Tema.TextoSuave);
+                    var c = await Task.Run(() => s.RegistrarCiencia(cnpj, chave));
+                    if (!Sincronizador.CienciaFoiAceita(c.CStat))
+                    {
+                        ChaveStatus($"Não foi possível registrar a ciência: {c.CStat} - {c.XMotivo}", Tema.Erro);
+                        return;
+                    }
+                    await Task.Delay(4000);
+                    r = await Task.Run(() => s.BaixarPorChave(cnpj, uf, chave));
+                }
+
+                if (r.Completo && r.Caminho is not null)
+                {
+                    ChaveStatus("XML baixado. Abrindo o DANFE...", Tema.Sucesso);
+                    txChave.Clear();
+                    AbrirDanfe(r.Caminho);
+                }
+                else
+                {
+                    ChaveStatus("Ciência registrada. A SEFAZ ainda não liberou o XML completo; ele chega em alguns minutos pela busca de notas novas.", Tema.Alerta);
+                }
             }
-            catch (Exception ex) { prog.Report($"Erro: {Explicar(ex)}"); }
+            catch (Exception ex)
+            {
+                ChaveStatus($"Erro: {Explicar(ex)}", Tema.Erro);
+                prog.Report($"Chave {chave}: erro: {Explicar(ex)}");
+            }
         });
     }
 
-    async Task Executar(Func<IProgress<string>, Task> acao)
+    async Task Ocupado(string mensagem, Func<IProgress<string>, Task> acao)
     {
         _ocupado = true;
-        btBaixar.Enabled = btChave.Enabled = false;
+        btBuscar.Enabled = btChave.Enabled = false;
+        btBuscar.Text = "Buscando...";
+        Status(mensagem);
         UseWaitCursor = true;
         try { await acao(new Progress<string>(Log)); }
         finally
         {
             _ocupado = false;
-            btBaixar.Enabled = btChave.Enabled = true;
+            btBuscar.Enabled = btChave.Enabled = true;
+            btBuscar.Text = "Buscar notas novas";
             UseWaitCursor = false;
             RecarregarLista();
         }
     }
 
+    // ---------------- Lista ----------------
+
     void RecarregarLista()
     {
-        var cnpj = CnpjAtual();
-        _linhas = (cnpj is null || !Directory.Exists(txPasta.Text)) ? new() : _docs.Listar(txPasta.Text, cnpj);
+        _linhas = (_cert?.Cnpj is { } cnpj && Directory.Exists(_cfg.Pasta)) ? _docs.Listar(_cfg.Pasta!, cnpj) : new();
         AplicarFiltro();
     }
 
     void AplicarFiltro()
     {
+        IEnumerable<LinhaDoc> q = _linhas;
+        if (cbTipo.SelectedIndex == 1) q = q.Where(l => l.Tipo == "NFe");
+        if (cbTipo.SelectedIndex == 2) q = q.Where(l => l.Tipo == "CTe");
+
+        var hoje = DateTime.Today;
+        var inicioMes = new DateTime(hoje.Year, hoje.Month, 1);
+        q = cbPeriodo.SelectedIndex switch
+        {
+            0 => q.Where(l => l.Data >= hoje.AddDays(-30)),
+            1 => q.Where(l => l.Data >= inicioMes),
+            2 => q.Where(l => l.Data >= inicioMes.AddMonths(-1) && l.Data < inicioMes),
+            3 => q.Where(l => l.Data >= hoje.AddDays(-90)),
+            _ => q,
+        };
+
         var f = txFiltro.Text.Trim();
-        var vis = string.IsNullOrEmpty(f) ? _linhas : _linhas.Where(l =>
-            (l.Emitente?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (l.Numero?.Contains(f) ?? false) || (l.Chave?.Contains(f) ?? false) ||
-            (l.CnpjEmitente?.Contains(f) ?? false)).ToList();
+        if (f.Length > 0)
+        {
+            var fd = Digitos(f);
+            q = q.Where(l =>
+                (l.Emitente?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (fd.Length > 0 && ((l.Numero?.Contains(fd) ?? false) || (l.Chave?.Contains(fd) ?? false) || (l.CnpjEmitente?.Contains(fd) ?? false))));
+        }
+
+        var vis = q.ToList();
         grid.DataSource = vis;
-        lbTotal.Text = $"{vis.Count} documentos";
+        var total = vis.Sum(l => l.Valor ?? 0);
+        lbTotal.Text = vis.Count == 0 ? "" : $"{vis.Count} nota(s)  ·  total R$ {total:N2}";
+
+        lbVazio.Text = _linhas.Count == 0
+            ? "Nenhuma nota ainda.\nClique em \"Buscar notas novas\" ou cole uma chave acima."
+            : "Nenhuma nota neste filtro.";
+        lbVazio.Visible = vis.Count == 0;
+        grid.Visible = vis.Count > 0;
+        AtualizarBotoesAcao();
     }
 
-    void AbrirPdf()
+    LinhaDoc? Selecionada() => grid.CurrentRow?.DataBoundItem as LinhaDoc;
+
+    void AtualizarBotoesAcao()
     {
-        if (grid.CurrentRow?.DataBoundItem is not LinhaDoc l) return;
-        try { UseWaitCursor = true; Documentos.AbrirPdf(l); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
+        var l = Selecionada();
+        btDanfe.Enabled = l?.Situacao == "XML completo";
+        btXml.Enabled = btCopiar.Enabled = l is not null;
+        btDanfe.Text = l?.Tipo == "CTe" ? "Ver DACTE" : "Ver DANFE";
+    }
+
+    void VerDanfe()
+    {
+        if (Selecionada() is not { } l) return;
+        if (l.Situacao != "XML completo")
+        {
+            Status("Essa nota ainda está só como resumo. O DANFE fica disponível quando o XML completo chegar.", Tema.Alerta);
+            return;
+        }
+        AbrirDanfe(l.Caminho);
+    }
+
+    void AbrirDanfe(string caminhoXml)
+    {
+        try { UseWaitCursor = true; Documentos.AbrirPdf(caminhoXml); }
+        catch (Exception ex) { MessageBox.Show(this, $"Não consegui gerar o DANFE: {ex.Message}", Text); Log($"DANFE: {ex}"); }
         finally { UseWaitCursor = false; }
     }
 
-    void Log(string msg)
+    // ---------------- Status ----------------
+
+    void AtualizarStatusConsulta()
     {
-        txLog.AppendText($"{DateTime.Now:HH:mm:ss}  {msg}{Environment.NewLine}");
+        if (_cert?.Cnpj is null || string.IsNullOrWhiteSpace(_cfg.Pasta) || !Directory.Exists(_cfg.Pasta)) { Status(""); return; }
+        var est = new EstadoStore(Path.Combine(_cfg.Pasta!, "_prado"));
+        var ult = new[] { TipoDoc.NFe, TipoDoc.CTe }.Select(t => est.Obter(_cert.Cnpj, t).UltimaConsulta).Max();
+        Status(ult is null ? "Ainda não buscou notas. Clique em \"Buscar notas novas\"." : $"Última busca: {ult:dd/MM HH:mm}. {MensagemEspera()}");
     }
+
+    string MensagemEspera()
+    {
+        if (_cert?.Cnpj is null || _cfg.Pasta is null) return "";
+        var est = new EstadoStore(Path.Combine(_cfg.Pasta, "_prado"));
+        var tipos = new List<TipoDoc>();
+        if (_cfg.BaixarNFe) tipos.Add(TipoDoc.NFe);
+        if (_cfg.BaixarCTe) tipos.Add(TipoDoc.CTe);
+        var prox = tipos.Select(t => est.Obter(_cert.Cnpj, t).ProximaConsultaPermitida).Where(d => d > DateTimeOffset.Now).Min();
+        return prox is null ? "Nova busca liberada." : $"A SEFAZ só permite nova busca às {prox:HH:mm}.";
+    }
+
+    void Status(string msg, Color? cor = null)
+    {
+        lbStatus.Text = msg;
+        lbStatus.ForeColor = cor ?? Tema.TextoSuave;
+        if (!string.IsNullOrEmpty(msg)) Log(msg);
+    }
+
+    void ChaveStatus(string msg, Color cor)
+    {
+        lbChaveStatus.Text = msg;
+        lbChaveStatus.ForeColor = cor;
+        Log(msg);
+    }
+
+    void Log(string msg) => txLog.AppendText($"{DateTime.Now:HH:mm:ss}  {msg}{Environment.NewLine}");
 
     static string Explicar(Exception ex)
     {
@@ -300,34 +528,4 @@ public sealed class MainForm : Form
     }
 
     static string Digitos(string s) => new(s.Where(char.IsDigit).ToArray());
-
-    static Label Rotulo(string t) => new() { Text = t, AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 6, 0, 0) };
-
-    static FlowLayoutPanel Fluxo(params Control[] cs)
-    {
-        var f = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-        f.Controls.AddRange(cs);
-        return f;
-    }
-
-    static DataGridViewTextBoxColumn Col(string titulo, string prop, int largura, string? formato = null)
-    {
-        var c = new DataGridViewTextBoxColumn { HeaderText = titulo, DataPropertyName = prop, Width = largura };
-        if (formato is not null) c.DefaultCellStyle.Format = formato;
-        return c;
-    }
-
-    string? Perguntar(string titulo, string texto)
-    {
-        using var f = new Form { Text = titulo, Width = 520, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false };
-        var lb = new Label { Text = texto, Left = 10, Top = 10, AutoSize = true };
-        var tx = new TextBox { Left = 10, Top = 35, Width = 480 };
-        var ok = new Button { Text = "OK", Left = 330, Top = 70, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancelar", Left = 415, Top = 70, DialogResult = DialogResult.Cancel };
-        f.Controls.AddRange(new Control[] { lb, tx, ok, cancel });
-        f.AcceptButton = ok; f.CancelButton = cancel;
-        return f.ShowDialog(this) == DialogResult.OK ? tx.Text : null;
-    }
-
-    sealed record ItemUf(int Codigo, string Sigla) { public override string ToString() => Sigla; }
 }

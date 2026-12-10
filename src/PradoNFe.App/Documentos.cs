@@ -62,14 +62,26 @@ public sealed class Documentos
     public static void AbrirPdf(LinhaDoc l)
     {
         if (l.Situacao != "XML completo")
-            throw new InvalidOperationException("Só existe o resumo desta nota. O DANFE fica disponível quando o XML completo chegar.");
+            throw new InvalidOperationException("Por enquanto só temos o resumo desta nota. O DANFE fica disponível quando o XML completo chegar.");
+        AbrirPdf(l.Caminho);
+    }
 
-        var xml = File.ReadAllText(l.Caminho);
+    public static void AbrirPdf(string caminhoXml)
+    {
+        var pdf = GerarPdf(caminhoXml);
+        Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
+    }
+
+    /// <summary>Gera o PDF e devolve o caminho. Se destino for nulo, usa a pasta temporária.</summary>
+    public static string GerarPdf(string caminhoXml, string? destino = null)
+    {
+        var xml = File.ReadAllText(caminhoXml);
+        var info = InfoXml.Ler(xml);
         var dir = Path.Combine(Path.GetTempPath(), "PradoNFe");
         Directory.CreateDirectory(dir);
-        var pdf = Path.Combine(dir, $"{l.Chave ?? Path.GetFileNameWithoutExtension(l.Caminho)}.pdf");
+        var pdf = destino ?? Path.Combine(dir, $"{info.Chave ?? Path.GetFileNameWithoutExtension(caminhoXml)}.pdf");
 
-        if (l.Tipo == "NFe")
+        if (info.Tipo == TipoDoc.NFe)
         {
             var proc = FuncoesXml.XmlStringParaClasse<NFe.Classes.nfeProc>(xml);
             new DanfeFrNfe(proc, new ConfiguracaoDanfeNfe(), "Prado NF-e", Layout("NFeRetrato.frx")).ExportarPdf(pdf);
@@ -79,8 +91,7 @@ public sealed class Documentos
             var proc = FuncoesXml.XmlStringParaClasse<CTe.Classes.cteProc>(xml);
             new DacteFrCte(proc, new ConfiguracaoDacte(), Layout("CTeRetrato.frx")).ExportarPdf(pdf);
         }
-
-        Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
+        return pdf;
     }
 
     /// <summary>Extrai o layout .frx embutido para a pasta temporária e devolve o caminho.</summary>

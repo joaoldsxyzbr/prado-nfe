@@ -5,6 +5,8 @@ namespace PradoNFe.App;
 /// <summary>Preferências do usuário, em %APPDATA%\PradoNFe\config.json (o .exe pode ficar em qualquer pasta).</summary>
 public sealed class Configuracao
 {
+    /// <summary>Versão do formato. A v0.0.1 gravava NF-e/CT-e/ciência desmarcados por engano ao abrir.</summary>
+    public int Versao { get; set; }
     public string? Pasta { get; set; }
     public string? Thumbprint { get; set; }
     public int CodigoUf { get; set; } = 35;
@@ -23,7 +25,15 @@ public sealed class Configuracao
         try
         {
             if (File.Exists(Arquivo))
-                return JsonSerializer.Deserialize<Configuracao>(File.ReadAllText(Arquivo)) ?? new();
+            {
+                var c = JsonSerializer.Deserialize<Configuracao>(File.ReadAllText(Arquivo)) ?? new();
+                if (c.Versao < 2)
+                {
+                    c.BaixarNFe = c.BaixarCTe = c.CienciaAutomatica = true;
+                    c.Versao = 2;
+                }
+                return c;
+            }
         }
         catch { /* config corrompida: começa do zero */ }
         return new();
@@ -31,6 +41,7 @@ public sealed class Configuracao
 
     public void Salvar()
     {
+        Versao = 2;
         Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
         File.WriteAllText(Arquivo, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
     }

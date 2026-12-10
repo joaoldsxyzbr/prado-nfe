@@ -150,7 +150,27 @@ public class SincronizadorTests : IDisposable
         _sefaz.Fila.Enqueue(new(138, "Docs", 0, 0, new[] { new DocDistribuido(0, "procNFe_v4.00.xsd", NfeProc(ChaveA)) }));
         var r = s.BaixarPorChave(Cnpj, 35, ChaveA);
         Assert.True(r.Sucesso);
+        Assert.True(r.Completo);
         Assert.EndsWith(ChaveA + ".xml", r.Caminho);
+    }
+
+    [Fact]
+    public void Baixar_por_chave_so_resumo_e_ciencia_na_hora()
+    {
+        var (s, a, e) = Criar();
+        _sefaz.Fila.Enqueue(new(138, "Docs", 0, 0, new[] { new DocDistribuido(0, "resNFe_v1.01.xsd", ResNFe(ChaveA)) }));
+        var r = s.BaixarPorChave(Cnpj, 35, ChaveA);
+        Assert.True(r.Sucesso);
+        Assert.False(r.Completo);
+        Assert.Null(a.ProcurarCompleto(Cnpj, ChaveA));
+
+        Assert.True(Sincronizador.CienciaFoiAceita(s.RegistrarCiencia(Cnpj, ChaveA).CStat));
+        Assert.Contains(ChaveA, e.Obter(Cnpj, TipoDoc.NFe).CienciaRegistrada);
+        Assert.Empty(e.Obter(Cnpj, TipoDoc.NFe).CienciaPendente);
+
+        _sefaz.Fila.Enqueue(new(138, "Docs", 0, 0, new[] { new DocDistribuido(0, "procNFe_v4.00.xsd", NfeProc(ChaveA)) }));
+        Assert.True(s.BaixarPorChave(Cnpj, 35, ChaveA).Completo);
+        Assert.NotNull(a.ProcurarCompleto(Cnpj, ChaveA));
     }
 
     sealed class SefazFalsa : ISefazGateway
