@@ -18,6 +18,14 @@ public sealed class Configuracao
     public bool ValidarCertificadoServidor { get; set; } = true;
     public bool Escuro { get; set; }
 
+    /// <summary>Filiais (e a matriz) consultadas. Vazio = só o CNPJ do certificado.</summary>
+    public List<Empresa> Empresas { get; set; } = new();
+
+    /// <summary>Empresas efetivas: as cadastradas ou, se nenhuma, o CNPJ do certificado na UF padrão.</summary>
+    public List<Empresa> EmpresasAtivas(string? cnpjCertificado) =>
+        Empresas.Count > 0 ? Empresas
+        : cnpjCertificado is null ? new() : new() { new Empresa { Cnpj = cnpjCertificado, Uf = CodigoUf, Apelido = "Matriz" } };
+
     static string Arquivo => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PradoNFe", "config.json");
 
@@ -53,4 +61,29 @@ public sealed class Configuracao
         (21,"MA"),(51,"MT"),(50,"MS"),(31,"MG"),(15,"PA"),(25,"PB"),(41,"PR"),(26,"PE"),(22,"PI"),
         (33,"RJ"),(24,"RN"),(43,"RS"),(11,"RO"),(14,"RR"),(42,"SC"),(35,"SP"),(28,"SE"),(17,"TO"),
     };
+}
+
+public sealed class Empresa
+{
+    public string Cnpj { get; set; } = "";
+    public int Uf { get; set; } = 35;
+    public string? Apelido { get; set; }
+
+    public string Rotulo => string.IsNullOrWhiteSpace(Apelido) ? Formatar.Cnpj(Cnpj) : $"{Apelido} ({Formatar.Cnpj(Cnpj)})";
+    public string Curto => string.IsNullOrWhiteSpace(Apelido) ? Cnpj[^6..^2] + "-" + Cnpj[^2..] : Apelido!;
+
+    public static bool CnpjValido(string c)
+    {
+        if (c.Length != 14 || !c.All(char.IsDigit) || c.Distinct().Count() == 1) return false;
+        int Dv(string b)
+        {
+            int[] pesos = b.Length == 12 ? new[] { 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2 } : new[] { 6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2 };
+            var soma = b.Select((ch, i) => (ch - '0') * pesos[i]).Sum();
+            var r = soma % 11;
+            return r < 2 ? 0 : 11 - r;
+        }
+        var d1 = Dv(c[..12]);
+        var d2 = Dv(c[..12] + d1);
+        return c[12] - '0' == d1 && c[13] - '0' == d2;
+    }
 }

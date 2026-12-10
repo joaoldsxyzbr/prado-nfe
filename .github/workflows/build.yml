@@ -52,7 +52,8 @@ jobs:
           $cnpj = '12345678000195'
           $d = "$PWD/demo/$cnpj/NFe/2026-12"; New-Item -ItemType Directory -Force $d | Out-Null
           Copy-Item tests/fixtures/nfe-exemplo.xml "$d/35261211222333000181550010000012341000012345.xml"
-          Copy-Item tests/fixtures/nfe-verduras.xml "$d/35261211222333000181550010000012351000012356.xml"
+          $f = "$PWD/demo/12345678000276/NFe/2026-12"; New-Item -ItemType Directory -Force $f | Out-Null
+          Copy-Item tests/fixtures/nfe-verduras.xml "$f/35261211222333000181550010000012351000012356.xml"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($modo in 'claro', 'escuro') {
             $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru

@@ -10,7 +10,7 @@ namespace PradoNFe.App;
 
 public sealed record LinhaDoc(
     string Tipo, DateTime? Data, string? Numero, string? Emitente, string? CnpjEmitente,
-    decimal? Valor, string Situacao, string? Chave, string Caminho, string? Obs = null);
+    decimal? Valor, string Situacao, string? Chave, string Caminho, string? Obs = null, string? Empresa = null);
 
 /// <summary>Lista os XMLs já baixados (com cache por data de modificação) e gera DANFE/DACTE.</summary>
 public sealed class Documentos
@@ -57,12 +57,16 @@ public sealed class Documentos
         if (_cache.TryGetValue(arq, out var c) && c.Mtime == mtime) return c.Linha;
         try
         {
-            var i = InfoXml.Ler(File.ReadAllText(arq));
+            var texto = File.ReadAllText(arq);
+            var i = InfoXml.Ler(texto);
             var sit = i.CSitNFe == "3" ? "Cancelada (resumo)" : situacao;
             string? obs = null;
             if (_verduras is not null && tipo == "NFe" && situacao == "XML completo"
                 && ResumoVerduras(arq, _verduras) is { } rv)
                 obs = rv.NaoMapeados == 0 ? $"Verduras {rv.Mapeados}/{rv.Total}" : $"Verduras {rv.Mapeados}/{rv.Total} (falta código)";
+            // Baixado pelo portal sem a assinatura original: serve para conferir, não para escriturar.
+            if (situacao == "XML completo" && !texto.Contains("<Signature", StringComparison.Ordinal))
+                obs = obs is null ? "Via portal (sem assinatura)" : obs + " · via portal";
             var l = new LinhaDoc(tipo, i.Data?.LocalDateTime, i.Numero, i.Emitente, i.CnpjEmitente, i.Valor, sit, i.Chave, arq, obs);
             _cache[arq] = (mtime, l);
             return l;

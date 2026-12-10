@@ -11,11 +11,13 @@ usando o certificado digital instalado no próprio PC. É uma alternativa enxuta
 ## Como usar
 
 1. Abra o `PradoNFe.exe` no PC onde o certificado está instalado.
-2. Escolha o certificado na lista. O log mostra se ele é **A1** (no Windows) ou **A3** (token/cartão),
-   se a chave é exportável e quando vence.
-3. Confira a UF e o CNPJ da empresa (o CNPJ é lido do certificado; digite se não aparecer).
-4. Escolha a pasta onde os XMLs serão salvos.
-5. Clique em **Baixar agora**. Dois cliques numa nota abrem o DANFE/DACTE em PDF.
+2. Em **Configurações**: escolha o certificado, a pasta dos XMLs e cadastre as **empresas** (matriz e filiais).
+   A SEFAZ entrega notas por CNPJ completo; o certificado da matriz consulta filiais de mesma raiz.
+3. **Buscar notas novas** (F5) consulta todas as empresas, NF-e e CT-e, cada CNPJ com sua própria espera.
+4. **Chave de acesso**: cole a chave e a nota é baixada e o DANFE abre. Se não vier pela SEFAZ, use **Pelo portal...**.
+5. **Várias chaves...** (Ctrl+Shift+L): cole uma lista de chaves; o programa baixa uma a uma em ritmo seguro
+   e gera os PDFs de uma vez.
+6. Na lista, selecione várias notas (Ctrl/Shift) para gerar todos os PDFs de uma vez.
 
 Organização da pasta:
 
@@ -45,7 +47,7 @@ No DANFE desses fornecedores, cada item ganha o **código interno da loja** emba
 |---|---|---|
 | 1. NSU | Consulta a Distribuição DF-e (Ambiente Nacional) a partir do último NSU, para NF-e e CT-e. | Automática. |
 | 2. Chave | "Baixar por chave": consulta uma NF-e pela chave de acesso (`consChNFe`). | Só NF-e: a SEFAZ não oferece consulta de CT-e por chave nesse serviço. |
-| 3. Portal | Consulta manual no portal, com captcha. | **Ainda não implementado** (próxima fase). |
+| 3. Portal | Navegador embutido (Edge/WebView2) no portal nacional, com o certificado do Windows; o captcha é seu. O XML de "Download do documento" é salvo sozinho. | Experimental. Se o XML vier sem assinatura, a lista mostra "Via portal (sem assinatura)": serve para conferir, não para escriturar. CT-e no portal só mostra os dados. |
 
 **Ciência da Operação:** quando a SEFAZ entrega só o resumo de uma NF-e, o programa registra a Ciência da
 Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes. Dá para desligar.
@@ -53,6 +55,10 @@ Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes.
 **Regra anti-656:** quando a SEFAZ responde "nenhum documento" (137) ou o NSU chega ao máximo, o programa
 só consulta de novo depois de 1 hora. Essa espera fica gravada em `estado.json` e é respeitada mesmo se o
 programa for fechado e aberto. Só uma cópia do programa pode ficar aberta por vez.
+
+**Consulta por chave (lote):** a SEFAZ aceita cerca de 20 consultas por chave por hora por CNPJ (NT 2014.002).
+O programa usa no máximo 18 por hora por CNPJ (controle em `_prado/cota-chave.json`), pausa 3 s entre consultas
+e para tudo no primeiro 656. O que faltar fica marcado para continuar depois.
 
 **Limite da SEFAZ:** a distribuição só entrega documentos dos últimos ~90 dias.
 

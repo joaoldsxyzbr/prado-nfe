@@ -10,7 +10,7 @@ public sealed record ResultadoSincronizacao(
     string Mensagem,
     DateTimeOffset? ProximaConsultaPermitida);
 
-public sealed record ResultadoChave(bool Sucesso, bool Completo, string Mensagem, string? Caminho);
+public sealed record ResultadoChave(bool Sucesso, bool Completo, string Mensagem, string? Caminho, int? CStat = null);
 
 public sealed record ResultadoCiencia(int Registradas, int Falhas, int Restantes);
 
@@ -211,7 +211,7 @@ public sealed class Sincronizador
         var r = _sefaz.ConsultaChaveNFe(cnpj, codigoUf, chave);
         _arm.Log($"{cnpj} consChNFe {chave} -> {r.CStat} {r.XMotivo} ({r.Documentos.Count} docs)");
         if (r.CStat != 138 || r.Documentos.Count == 0)
-            return new(false, false, $"SEFAZ: {r.CStat} - {r.XMotivo}", null);
+            return new(false, false, $"SEFAZ: {r.CStat} - {r.XMotivo}", null, r.CStat);
 
         string? caminho = null;
         var est = _estado.Obter(cnpj, TipoDoc.NFe);
@@ -226,8 +226,8 @@ public sealed class Sincronizador
         _estado.Salvar();
 
         return soResumo
-            ? new(true, false, "A SEFAZ entregou só o resumo desta nota.", caminho)
-            : new(true, true, "XML completo baixado.", caminho);
+            ? new(true, false, "A SEFAZ entregou só o resumo desta nota.", caminho, r.CStat)
+            : new(true, true, "XML completo baixado.", caminho, r.CStat);
     }
 
     bool JaTemCompleto(string cnpj, DocSalvo resumo)

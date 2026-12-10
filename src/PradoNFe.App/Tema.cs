@@ -49,7 +49,8 @@ static class Tema
 
     // Papéis (Tag) usados por Aplicar
     public const string PapelPrimario = "primario", PapelSecundario = "secundario", PapelLink = "link",
-        PapelBarra = "barra", PapelSuave = "suave", PapelFixo = "fixo";
+        PapelBarra = "barra", PapelSuave = "suave", PapelFixo = "fixo",
+        PapelSegOn = "seg-on", PapelSegOff = "seg-off";
 
     public static void DefinirEscuro(bool escuro) => Escuro = escuro;
 
@@ -96,10 +97,15 @@ static class Tema
             switch (x)
             {
                 case Button b: PintarBotao(b); break;
-                case DataGridView g: PintarGrid(g); break;
+                case DataGridView g: PintarGrid(g); RolagemEscura(g); break;
                 case TextBox t:
                     t.BackColor = t.ReadOnly && t.Multiline ? FundoBarra : Campo;
                     t.ForeColor = Texto;
+                    if (t.Multiline) RolagemEscura(t);
+                    break;
+                case ListBox lb:
+                    lb.BackColor = Campo; lb.ForeColor = Texto; lb.BorderStyle = BorderStyle.FixedSingle;
+                    RolagemEscura(lb);
                     break;
                 case ComboBox cb:
                     cb.FlatStyle = FlatStyle.Flat;
@@ -130,6 +136,14 @@ static class Tema
             case PapelPrimario:
                 b.BackColor = Primaria; b.ForeColor = Color.White;
                 b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = P.PrimariaHover;
+                break;
+            case PapelSegOn:
+                b.BackColor = Selecao; b.ForeColor = Escuro ? Color.White : Primaria;
+                b.FlatAppearance.BorderSize = 1; b.FlatAppearance.BorderColor = Primaria; b.FlatAppearance.MouseOverBackColor = Selecao;
+                break;
+            case PapelSegOff:
+                b.BackColor = Campo; b.ForeColor = TextoSuave;
+                b.FlatAppearance.BorderSize = 1; b.FlatAppearance.BorderColor = Borda; b.FlatAppearance.MouseOverBackColor = FundoBarra;
                 break;
             case PapelLink:
                 b.BackColor = Fundo; b.ForeColor = Primaria;
@@ -165,6 +179,48 @@ static class Tema
         g.BackColor = Fundo;
         g.ForeColor = Texto;
         g.Invalidate();
+    }
+
+    /// <summary>
+    /// Grupo de botões exclusivos (ex.: Todas | NF-e | CT-e). Mais rápido de usar que uma lista suspensa.
+    /// </summary>
+    public static FlowLayoutPanel Segmentos(string[] opcoes, Action<int> mudou, out Func<int> selecionado)
+    {
+        var f = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        var atual = 0;
+        var botoes = opcoes.Select((o, i) =>
+        {
+            var b = Base(o, i == 0 ? PapelSegOn : PapelSegOff, Fonte);
+            b.Margin = new Padding(0, 0, -1, 0);
+            b.Padding = new Padding(10, 2, 10, 2);
+            b.Height = 32;
+            return b;
+        }).ToArray();
+        for (var i = 0; i < botoes.Length; i++)
+        {
+            var idx = i;
+            botoes[i].Click += (_, _) =>
+            {
+                if (atual == idx) return;
+                atual = idx;
+                for (var j = 0; j < botoes.Length; j++) { botoes[j].Tag = j == idx ? PapelSegOn : PapelSegOff; PintarBotao(botoes[j]); }
+                mudou(idx);
+            };
+        }
+        f.Controls.AddRange(botoes);
+        selecionado = () => atual;
+        return f;
+    }
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    static extern int SetWindowTheme(IntPtr hwnd, string? app, string? idList);
+
+    /// <summary>Barras de rolagem escuras (tema do Explorer do Windows 10/11).</summary>
+    public static void RolagemEscura(Control c)
+    {
+        if (!c.IsHandleCreated) { c.HandleCreated += (_, _) => RolagemEscura(c); return; }
+        try { SetWindowTheme(c.Handle, Escuro ? "DarkMode_Explorer" : "Explorer", null); }
+        catch { /* Windows antigo: mantém o padrão */ }
     }
 
     [DllImport("dwmapi.dll")]

@@ -24,12 +24,15 @@ public sealed class MainForm : Form
     // Chave
     readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 560, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
     readonly Button btChave = Tema.BotaoPrimario("Baixar e ver DANFE");
+    readonly Button btLote = Tema.BotaoSecundario("Várias chaves...");
+    readonly Button btPortal = Tema.BotaoSecundario("Pelo portal...");
     readonly Label lbChaveStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 6, 0, 0) };
 
     // Barra de busca
     readonly Button btBuscar = Tema.BotaoPrimario("Buscar notas novas");
     readonly Label lbStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(8, 9, 0, 0) };
-    readonly ComboBox cbTipo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+    Func<int> _tipoSel = () => 0;
+    readonly ComboBox cbEmpresa = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170 };
     readonly ComboBox cbPeriodo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
     readonly TextBox txFiltro = new() { Width = 240, PlaceholderText = "Pesquisar emitente, nº ou CNPJ" };
 
@@ -38,7 +41,7 @@ public sealed class MainForm : Form
     readonly Label lbVazio = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Tag = Tema.PapelSuave, Font = Tema.FonteGrande };
 
     // Ações e rodapé
-    readonly Button btDanfe = Tema.BotaoSecundario("Ver DANFE");
+    readonly Button btDanfe = Tema.BotaoPrimario("Ver DANFE");
     readonly Button btXml = Tema.BotaoSecundario("Mostrar XML na pasta");
     readonly Button btCopiar = Tema.BotaoSecundario("Copiar chave");
     readonly Label lbTotal = new() { AutoSize = true, Tag = Tema.PapelSuave, Margin = new Padding(8, 9, 0, 0) };
@@ -85,7 +88,8 @@ public sealed class MainForm : Form
         var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
         btChave.Height = txChave.PreferredHeight + 2;
-        linhaChave.Controls.AddRange(new Control[] { txChave, btChave });
+        btLote.Height = btPortal.Height = btChave.Height;
+        linhaChave.Controls.AddRange(new Control[] { txChave, btChave, btLote, btPortal });
         fluxoChave.Controls.Add(Tema.Titulo("Baixar uma nota pela chave de acesso"));
         fluxoChave.Controls.Add(linhaChave);
         fluxoChave.Controls.Add(lbChaveStatus);
@@ -102,8 +106,10 @@ public sealed class MainForm : Form
         lbStatus.TextAlign = ContentAlignment.MiddleLeft;
         lbStatus.Margin = new Padding(10, 0, 10, 0);
         var dir = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
-        foreach (var c in new Control[] { cbTipo, cbPeriodo, txFiltro }) c.Margin = new Padding(8, 5, 0, 0);
-        dir.Controls.AddRange(new Control[] { cbTipo, cbPeriodo, txFiltro });
+        var seg = Tema.Segmentos(new[] { "Todas", "NF-e", "CT-e" }, _ => AplicarFiltro(), out _tipoSel);
+        seg.Margin = new Padding(8, 3, 0, 0);
+        foreach (var c in new Control[] { cbEmpresa, cbPeriodo, txFiltro }) c.Margin = new Padding(8, 6, 0, 0);
+        dir.Controls.AddRange(new Control[] { seg, cbEmpresa, cbPeriodo, txFiltro });
         barra.Controls.Add(btBuscar, 0, 0);
         barra.Controls.Add(lbStatus, 1, 0);
         barra.Controls.Add(dir, 2, 0);
@@ -133,8 +139,7 @@ public sealed class MainForm : Form
         Controls.Add(blocoChave);
         Controls.Add(cab);
 
-        cbTipo.Items.AddRange(new object[] { "Todas", "NF-e", "CT-e" });
-        cbTipo.SelectedIndex = 0;
+        cbEmpresa.Visible = false;
         cbPeriodo.Items.AddRange(new object[] { "Últimos 30 dias", "Este mês", "Mês passado", "Últimos 90 dias", "Tudo" });
         cbPeriodo.SelectedIndex = 0;
 
@@ -157,7 +162,9 @@ public sealed class MainForm : Form
             // Colou uma chave completa? Já baixa sem precisar clicar.
             if (Digitos(txChave.Text).Length == 44 && !_ocupado && txChave.Focused) await BaixarChave();
         };
-        cbTipo.SelectedIndexChanged += (_, _) => AplicarFiltro();
+        cbEmpresa.SelectedIndexChanged += (_, _) => AplicarFiltro();
+        btLote.Click += (_, _) => AbrirLote();
+        btPortal.Click += (_, _) => AbrirPortal();
         cbPeriodo.SelectedIndexChanged += (_, _) => AplicarFiltro();
         txFiltro.TextChanged += (_, _) => AplicarFiltro();
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) VerDanfe(); };
@@ -165,7 +172,19 @@ public sealed class MainForm : Form
         grid.SelectionChanged += (_, _) => AtualizarBotoesAcao();
         btDanfe.Click += (_, _) => VerDanfe();
         btXml.Click += (_, _) => { if (Selecionada() is { } l) Process.Start("explorer.exe", $"/select,\"{l.Caminho}\""); };
-        btCopiar.Click += (_, _) => { if (Selecionada()?.Chave is { } c) { Clipboard.SetText(c); Status($"Chave copiada."); } };
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Ver DANFE", null, (_, _) => VerDanfe());
+        menu.Items.Add("Copiar chave", null, (_, _) => btCopiar.PerformClick());
+        menu.Items.Add("Mostrar XML na pasta", null, (_, _) => btXml.PerformClick());
+        menu.Items.Add("Abrir no portal da SEFAZ", null, (_, _) => { if (Selecionada()?.Chave is { } c) AbrirPortal(c); });
+        grid.ContextMenuStrip = menu;
+        btCopiar.Click += (_, _) =>
+        {
+            var chaves = Selecionadas().Select(x => x.Chave).OfType<string>().ToList();
+            if (chaves.Count == 0) return;
+            Clipboard.SetText(string.Join(Environment.NewLine, chaves));
+            Status(chaves.Count == 1 ? "Chave copiada." : $"{chaves.Count} chaves copiadas.");
+        };
         btDetalhes.Click += (_, _) =>
         {
             pnLog.Visible = !pnLog.Visible;
@@ -175,6 +194,7 @@ public sealed class MainForm : Form
         {
             if (e.KeyCode == Keys.F5) { e.SuppressKeyPress = true; _ = Buscar(automatico: false); }
             if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
+            if (e.Control && e.Shift && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; AbrirLote(); }
         };
     }
 
@@ -184,7 +204,7 @@ public sealed class MainForm : Form
         grid.ReadOnly = true;
         grid.AllowUserToAddRows = grid.AllowUserToDeleteRows = grid.AllowUserToResizeRows = false;
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        grid.MultiSelect = false;
+        grid.MultiSelect = true;
         grid.AutoGenerateColumns = false;
         grid.RowHeadersVisible = false;
         grid.BorderStyle = BorderStyle.None;
@@ -213,6 +233,7 @@ public sealed class MainForm : Form
             Col("Emissão", nameof(LinhaDoc.Data), 14, "dd/MM/yyyy"),
             Col("Emitente", nameof(LinhaDoc.Emitente), 40),
             Col("Número", nameof(LinhaDoc.Numero), 10),
+            Col("Empresa", nameof(LinhaDoc.Empresa), 12),
             Col("Valor (R$)", nameof(LinhaDoc.Valor), 14, "N2", direita: true),
             Col("Tipo", nameof(LinhaDoc.Tipo), 8),
             Col("Situação", nameof(LinhaDoc.Situacao), 14),
@@ -262,6 +283,9 @@ public sealed class MainForm : Form
             _cfg.Pasta = d.Pasta;
             CarregarVerduras();
             _cert = new InfoCertificado("DEMO", "EMPRESA DEMONSTRAÇÃO LTDA", d.Cnpj, DateTime.Today.AddYears(1), "A1", false, "Usuário");
+            // Cada subpasta com CNPJ vira uma empresa (para mostrar matriz + filial nos prints).
+            var cnpjs = Directory.GetDirectories(d.Pasta).Select(Path.GetFileName).OfType<string>().Where(Empresa.CnpjValido).OrderBy(x => x).ToList();
+            _cfg.Empresas = cnpjs.Select((c, i) => new Empresa { Cnpj = c, Apelido = i == 0 ? "Matriz" : $"Filial {i + 1}" }).ToList();
             lbEmpresa.Text = _cert.Nome;
             lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado A1 válido até {_cert.Validade:dd/MM/yyyy}";
             cbPeriodo.SelectedIndex = 4;
@@ -330,11 +354,15 @@ public sealed class MainForm : Form
         return await t;
     }
 
-    (Sincronizador S, Armazenamento A, string Cnpj, int Uf)? Preparar(bool silencioso)
+    /// <summary>Empresas consultadas: as cadastradas em Configurações ou, se nenhuma, o CNPJ do certificado.</summary>
+    List<Empresa> Empresas => _cfg.EmpresasAtivas(_cert?.Cnpj);
+
+    (Sincronizador S, Armazenamento A, List<Empresa> Empresas)? Preparar(bool silencioso)
     {
         string? erro = null;
         if (_cert is null || string.IsNullOrWhiteSpace(_cfg.Pasta)) erro = "Falta configurar o certificado e a pasta. Clique em Configurações.";
         else if (_cert.Vencido) erro = "O certificado está vencido.";
+        else if (Empresas.Count == 0) erro = "Cadastre pelo menos um CNPJ em Configurações.";
         if (erro is not null) { if (silencioso) Log(erro); else MessageBox.Show(this, erro, Text); return null; }
 
         var cert = Certificados.Abrir(_cert!.Thumbprint);
@@ -343,7 +371,15 @@ public sealed class MainForm : Form
         var arm = new Armazenamento(_cfg.Pasta!);
         var estado = new EstadoStore(arm.PastaInterna);
         var gateway = new ZeusSefazGateway(cert, _cfg.ValidarCertificadoServidor, timeoutMs: 30000);
-        return (new Sincronizador(gateway, arm, estado), arm, _cert.Cnpj!, _cfg.CodigoUf);
+        return (new Sincronizador(gateway, arm, estado), arm, Empresas);
+    }
+
+    List<TipoDoc> Tipos()
+    {
+        var tipos = new List<TipoDoc>();
+        if (_cfg.BaixarNFe) tipos.Add(TipoDoc.NFe);
+        if (_cfg.BaixarCTe) tipos.Add(TipoDoc.CTe);
+        return tipos;
     }
 
     async Task Buscar(bool automatico)
@@ -351,31 +387,34 @@ public sealed class MainForm : Form
         if (_ocupado) return;
         var p = Preparar(silencioso: automatico);
         if (p is null) return;
-        var (s, _, cnpj, uf) = p.Value;
-
-        var tipos = new List<TipoDoc>();
-        if (_cfg.BaixarNFe) tipos.Add(TipoDoc.NFe);
-        if (_cfg.BaixarCTe) tipos.Add(TipoDoc.CTe);
+        var (s, _, empresas) = p.Value;
+        var tipos = Tipos();
+        var varias = empresas.Count > 1;
 
         await Ocupado("Buscando notas novas na SEFAZ...", async prog =>
         {
             int novos = 0, consultou = 0;
             var avisos = new List<string>();
-            foreach (var t in tipos)
+            foreach (var emp in empresas)
             {
-                try
+                var nome = varias ? $"{emp.Curto} " : "";
+                foreach (var t in tipos)
                 {
-                    var r = await ComLimite(() => s.Sincronizar(cnpj, uf, t, prog));
-                    if (r.Consultou) consultou++;
-                    novos += r.NovosCompletos + r.NovosResumos;
-                    if (r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add(r.Mensagem);
+                    if (varias) Status($"Buscando {t} de {emp.Rotulo}...");
+                    try
+                    {
+                        var r = await ComLimite(() => s.Sincronizar(emp.Cnpj, emp.Uf, t, prog));
+                        if (r.Consultou) consultou++;
+                        novos += r.NovosCompletos + r.NovosResumos;
+                        if (r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add($"{nome}{t}: {r.Mensagem}");
+                    }
+                    catch (Exception ex) { avisos.Add($"{nome}{t}: {Explicar(ex)}"); prog.Report($"{nome}{t}: erro: {Explicar(ex)}"); }
                 }
-                catch (Exception ex) { avisos.Add($"{t}: {Explicar(ex)}"); prog.Report($"{t}: erro: {Explicar(ex)}"); }
-            }
-            if (_cfg.CienciaAutomatica && tipos.Contains(TipoDoc.NFe))
-            {
-                try { await ComLimite(() => s.EnviarCiencias(cnpj, prog)); }
-                catch (Exception ex) { prog.Report($"Ciência: erro: {Explicar(ex)}"); }
+                if (_cfg.CienciaAutomatica && tipos.Contains(TipoDoc.NFe))
+                {
+                    try { await ComLimite(() => s.EnviarCiencias(emp.Cnpj, prog)); }
+                    catch (Exception ex) { prog.Report($"{nome}Ciência: erro: {Explicar(ex)}"); }
+                }
             }
 
             if (avisos.Count > 0) Status(string.Join("  ", avisos), Tema.Erro);
@@ -389,57 +428,53 @@ public sealed class MainForm : Form
         if (_ocupado) return;
         var chave = Digitos(txChave.Text);
         if (chave.Length != 44) { ChaveStatus("A chave de acesso tem 44 números. Confira se copiou inteira.", Tema.Erro); return; }
+        if (!Chaves.Valida(chave)) { ChaveStatus("Essa chave tem algum número errado (o dígito verificador não confere).", Tema.Erro); return; }
 
         // 1) Já temos? Abre na hora, sem consultar a SEFAZ.
-        if (_cert?.Cnpj is { } cnpjLocal && _cfg.Pasta is { } pasta
-            && new Armazenamento(pasta).ProcurarCompleto(cnpjLocal, chave) is { } local)
+        if (_cfg.Pasta is { } pasta && Directory.Exists(pasta))
         {
-            ChaveStatus("Essa nota já estava baixada. Abrindo o DANFE...", Tema.Sucesso);
-            AbrirDanfe(local);
-            return;
+            var arm0 = new Armazenamento(pasta);
+            if (Empresas.Select(e => arm0.ProcurarCompleto(e.Cnpj, chave)).FirstOrDefault(c => c is not null) is { } local)
+            {
+                ChaveStatus("Essa nota já estava baixada. Abrindo o DANFE...", Tema.Sucesso);
+                AbrirDanfe(local);
+                return;
+            }
         }
 
-        if (chave.Substring(20, 2) == "57")
+        if (Chaves.EhCTe(chave))
         {
-            ChaveStatus("Essa chave é de CT-e. A SEFAZ não libera CT-e pela chave; ele chega pelo botão \"Buscar notas novas\".", Tema.Alerta);
+            ChaveStatus("Essa chave é de CT-e. A SEFAZ não libera CT-e pela chave; ele chega pelo botão \"Buscar notas novas\". Para conferir agora, use \"Pelo portal...\".", Tema.Alerta);
             return;
         }
 
         var p = Preparar(silencioso: false);
         if (p is null) return;
-        var (s, _, cnpj, uf) = p.Value;
+        var (s, arm, empresas) = p.Value;
 
         await Ocupado("Baixando a nota pela chave...", async prog =>
         {
             try
             {
                 ChaveStatus("Consultando a SEFAZ...", Tema.TextoSuave);
-                var r = await ComLimite(() => s.BaixarPorChave(cnpj, uf, chave));
-                if (!r.Sucesso) { ChaveStatus(r.Mensagem, Tema.Erro); return; }
+                // Mesmo fluxo do lote: tenta cada CNPJ cadastrado; se vier só o resumo, dá ciência e tenta de novo.
+                var item = new ItemLote { Chave = chave };
+                var lote = new LoteChaves(s, arm, empresas.Select(e => (e.Cnpj, e.Uf)).ToList(), TimeSpan.FromSeconds(4));
+                await ComLimite(() => { lote.Executar(new[] { item }, it => prog.Report($"Chave {chave}: {it.Mensagem}")).GetAwaiter().GetResult(); return true; });
 
-                if (!r.Completo)
+                switch (item.Estado)
                 {
-                    // 2) Só veio o resumo: dá ciência e tenta de novo uma vez.
-                    ChaveStatus("A SEFAZ mandou só o resumo. Registrando ciência para liberar o XML...", Tema.TextoSuave);
-                    var c = await ComLimite(() => s.RegistrarCiencia(cnpj, chave));
-                    if (!Sincronizador.CienciaFoiAceita(c.CStat))
-                    {
-                        ChaveStatus($"Não foi possível registrar a ciência: {c.CStat} - {c.XMotivo}", Tema.Erro);
-                        return;
-                    }
-                    await Task.Delay(4000);
-                    r = await ComLimite(() => s.BaixarPorChave(cnpj, uf, chave));
-                }
-
-                if (r.Completo && r.Caminho is not null)
-                {
-                    ChaveStatus("XML baixado. Abrindo o DANFE...", Tema.Sucesso);
-                    txChave.Clear();
-                    AbrirDanfe(r.Caminho);
-                }
-                else
-                {
-                    ChaveStatus("Ciência registrada. A SEFAZ ainda não liberou o XML completo; ele chega em alguns minutos pela busca de notas novas.", Tema.Alerta);
+                    case EstadoItemLote.Baixado when item.Caminho is not null:
+                        ChaveStatus("XML baixado. Abrindo o DANFE...", Tema.Sucesso);
+                        txChave.Clear();
+                        AbrirDanfe(item.Caminho);
+                        break;
+                    case EstadoItemLote.CienciaRegistrada:
+                        ChaveStatus("Ciência registrada. A SEFAZ ainda não liberou o XML completo; ele chega em alguns minutos pela busca de notas novas.", Tema.Alerta);
+                        break;
+                    default:
+                        ChaveStatus(item.Mensagem + "  Se a nota não é contra seus CNPJs, tente \"Pelo portal...\".", Tema.Erro);
+                        break;
                 }
             }
             catch (Exception ex)
@@ -448,6 +483,31 @@ public sealed class MainForm : Form
                 prog.Report($"Chave {chave}: erro: {Explicar(ex)}");
             }
         });
+    }
+
+    void AbrirLote()
+    {
+        if (_ocupado) { Status("Espere a busca atual terminar.", Tema.Alerta); return; }
+        var p = Preparar(silencioso: false);
+        if (p is null) return;
+        var (s, arm, empresas) = p.Value;
+        _ocupado = true;
+        try
+        {
+            using var f = new LoteForm(s, arm, empresas, _verduras, Digitos(txChave.Text).Length == 44 ? txChave.Text : null);
+            f.ShowDialog(this);
+        }
+        finally { _ocupado = false; RecarregarLista(); }
+    }
+
+    void AbrirPortal(string? chave = null)
+    {
+        if (_cert is null || string.IsNullOrWhiteSpace(_cfg.Pasta)) { MessageBox.Show(this, "Configure o certificado e a pasta primeiro.", Text); return; }
+        chave ??= Digitos(txChave.Text) is { Length: 44 } c ? c : null;
+        using var f = new PortalForm(_cert.Thumbprint, new Armazenamento(_cfg.Pasta!), Empresas, chave);
+        f.ShowDialog(this);
+        if (f.Salvo is { } xml) { ChaveStatus("XML salvo a partir do portal. Abrindo o DANFE...", Tema.Sucesso); AbrirDanfe(xml); }
+        RecarregarLista();
     }
 
     async Task Ocupado(string mensagem, Func<IProgress<string>, Task> acao)
@@ -472,15 +532,31 @@ public sealed class MainForm : Form
 
     void RecarregarLista()
     {
-        _linhas = (_cert?.Cnpj is { } cnpj && Directory.Exists(_cfg.Pasta)) ? _docs.Listar(_cfg.Pasta!, cnpj) : new();
+        var empresas = Empresas;
+        var varias = empresas.Count > 1;
+        _linhas = Directory.Exists(_cfg.Pasta)
+            ? empresas.SelectMany(e => _docs.Listar(_cfg.Pasta!, e.Cnpj).Select(l => varias ? l with { Empresa = e.Curto } : l))
+                .OrderByDescending(l => l.Data).ToList()
+            : new();
+
+        // Filtro e coluna de empresa só aparecem com mais de um CNPJ.
+        var sel = cbEmpresa.SelectedIndex;
+        cbEmpresa.Items.Clear();
+        cbEmpresa.Items.Add("Todas as empresas");
+        foreach (var e in empresas) cbEmpresa.Items.Add(e.Curto);
+        cbEmpresa.SelectedIndex = sel >= 0 && sel < cbEmpresa.Items.Count ? sel : 0;
+        cbEmpresa.Visible = varias;
+        foreach (DataGridViewColumn c in grid.Columns)
+            if (c.DataPropertyName == nameof(LinhaDoc.Empresa)) c.Visible = varias;
         AplicarFiltro();
     }
 
     void AplicarFiltro()
     {
         IEnumerable<LinhaDoc> q = _linhas;
-        if (cbTipo.SelectedIndex == 1) q = q.Where(l => l.Tipo == "NFe");
-        if (cbTipo.SelectedIndex == 2) q = q.Where(l => l.Tipo == "CTe");
+        if (_tipoSel() == 1) q = q.Where(l => l.Tipo == "NFe");
+        if (_tipoSel() == 2) q = q.Where(l => l.Tipo == "CTe");
+        if (cbEmpresa.SelectedIndex > 0) q = q.Where(l => l.Empresa == (string)cbEmpresa.SelectedItem!);
 
         var hoje = DateTime.Today;
         var inicioMes = new DateTime(hoje.Year, hoje.Month, 1);
@@ -517,16 +593,33 @@ public sealed class MainForm : Form
 
     LinhaDoc? Selecionada() => grid.CurrentRow?.DataBoundItem as LinhaDoc;
 
+    List<LinhaDoc> Selecionadas() =>
+        grid.SelectedRows.Cast<DataGridViewRow>().Select(r => r.DataBoundItem as LinhaDoc).OfType<LinhaDoc>()
+            .OrderByDescending(l => l.Data).ToList();
+
     void AtualizarBotoesAcao()
     {
+        var sel = Selecionadas();
         var l = Selecionada();
+        if (sel.Count > 1)
+        {
+            var n = sel.Count(x => x.Situacao == "XML completo");
+            btDanfe.Enabled = n > 0;
+            btDanfe.Text = $"Gerar {n} PDF(s)";
+            btXml.Enabled = btCopiar.Enabled = true;
+            btCopiar.Text = $"Copiar {sel.Count} chaves";
+            return;
+        }
         btDanfe.Enabled = l?.Situacao == "XML completo";
         btXml.Enabled = btCopiar.Enabled = l is not null;
         btDanfe.Text = l?.Tipo == "CTe" ? "Ver DACTE" : "Ver DANFE";
+        btCopiar.Text = "Copiar chave";
     }
 
     void VerDanfe()
     {
+        var sel = Selecionadas();
+        if (sel.Count > 1) { GerarVarios(sel); return; }
         if (Selecionada() is not { } l) return;
         if (l.Situacao != "XML completo")
         {
@@ -534,6 +627,39 @@ public sealed class MainForm : Form
             return;
         }
         AbrirDanfe(l.Caminho);
+    }
+
+    /// <summary>Várias notas selecionadas: gera os PDFs numa pasta e abre a pasta.</summary>
+    void GerarVarios(List<LinhaDoc> sel)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "PradoNFe", $"danfes-{DateTime.Now:yyyyMMdd-HHmmss}");
+        Directory.CreateDirectory(dir);
+        int ok = 0, erro = 0;
+        UseWaitCursor = true;
+        try
+        {
+            foreach (var l in sel.Where(x => x.Situacao == "XML completo"))
+            {
+                try
+                {
+                    var nome = $"{l.Data:yyyy-MM-dd} {Seguro(l.Emitente)} {l.Numero}.pdf".Trim();
+                    Documentos.GerarPdf(l.Caminho, Path.Combine(dir, nome), _verduras);
+                    ok++;
+                    Status($"Gerando PDFs... {ok}/{sel.Count}");
+                    Application.DoEvents();
+                }
+                catch (Exception ex) { erro++; Log($"PDF {l.Chave}: {ex.Message}"); }
+            }
+        }
+        finally { UseWaitCursor = false; }
+        Status($"{ok} PDF(s) gerado(s){(erro > 0 ? $", {erro} com erro (veja detalhes)" : "")}.", erro > 0 ? Tema.Alerta : Tema.Sucesso);
+        if (ok > 0) Process.Start("explorer.exe", $"\"{dir}\"");
+    }
+
+    static string Seguro(string? s)
+    {
+        var t = new string((s ?? "").Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray()).Trim();
+        return t.Length > 40 ? t[..40] : t;
     }
 
     void AbrirDanfe(string caminhoXml)
@@ -549,19 +675,21 @@ public sealed class MainForm : Form
     {
         if (_cert?.Cnpj is null || string.IsNullOrWhiteSpace(_cfg.Pasta) || !Directory.Exists(_cfg.Pasta)) { Status(""); return; }
         var est = new EstadoStore(Path.Combine(_cfg.Pasta!, "_prado"));
-        var ult = new[] { TipoDoc.NFe, TipoDoc.CTe }.Select(t => est.Obter(_cert.Cnpj, t).UltimaConsulta).Max();
+        var ult = Empresas.SelectMany(e => new[] { TipoDoc.NFe, TipoDoc.CTe }.Select(t => est.Obter(e.Cnpj, t).UltimaConsulta)).Max();
         Status(ult is null ? "Ainda não buscou notas. Clique em \"Buscar notas novas\"." : $"Última busca: {ult:dd/MM HH:mm}. {MensagemEspera()}");
     }
 
+    /// <summary>Com várias empresas, cada CNPJ tem sua espera; mostra quando a próxima libera.</summary>
     string MensagemEspera()
     {
         if (_cert?.Cnpj is null || _cfg.Pasta is null) return "";
         var est = new EstadoStore(Path.Combine(_cfg.Pasta, "_prado"));
-        var tipos = new List<TipoDoc>();
-        if (_cfg.BaixarNFe) tipos.Add(TipoDoc.NFe);
-        if (_cfg.BaixarCTe) tipos.Add(TipoDoc.CTe);
-        var prox = tipos.Select(t => est.Obter(_cert.Cnpj, t).ProximaConsultaPermitida).Where(d => d > DateTimeOffset.Now).Min();
-        return prox is null ? "Nova busca liberada." : $"A SEFAZ só permite nova busca às {prox:HH:mm}.";
+        var tipos = Tipos();
+        var esperas = Empresas.SelectMany(e => tipos.Select(t => est.Obter(e.Cnpj, t).ProximaConsultaPermitida)).ToList();
+        var bloqueadas = esperas.Where(d => d > DateTimeOffset.Now).ToList();
+        if (bloqueadas.Count == 0) return "Nova busca liberada.";
+        if (bloqueadas.Count < esperas.Count) return $"Parte das consultas liberada; o resto às {bloqueadas.Min():HH:mm}.";
+        return $"A SEFAZ só permite nova busca às {bloqueadas.Min():HH:mm}.";
     }
 
     void Status(string msg, Color? cor = null)
