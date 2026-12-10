@@ -19,6 +19,13 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
+      - name: Validar versão
+        if: inputs.versao != ''
+        shell: bash
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          [[ "$VERSAO" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versão inválida: '$VERSAO'. Use o formato v1.2.3 (ex.: v0.0.1)."; exit 1; }
       - uses: actions/checkout@v4
         with:
           submodules: true
@@ -42,5 +49,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSAO: ${{ inputs.versao || github.ref_name }}
         run: |
-          gh release create "$VERSAO" publish/PradoNFe.exe \
-            --target "$GITHUB_SHA" --title "$VERSAO" --generate-notes --prerelease
+          if ! [[ "$VERSAO" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versão inválida: '$VERSAO'. Use o formato v1.2.3 (ex.: v0.0.1)."
+            exit 1
+          fi
+          for tentativa in 1 2 3; do
+            # Se uma tentativa anterior deixou um rascunho com essa versão, apaga antes de recriar.
+            if gh release view "$VERSAO" --json isDraft -q .isDraft 2>/dev/null | grep -q true; then
+              gh release delete "$VERSAO" --yes --cleanup-tag || true
+            fi
+            if gh release create "$VERSAO" publish/PradoNFe.exe \
+                 --target "$GITHUB_SHA" --title "$VERSAO" --generate-notes --prerelease; then
+              exit 0
+            fi
+            echo "Falhou (tentativa $tentativa). Nova tentativa em 20s..."
+            sleep 20
+          done
+          exit 1
