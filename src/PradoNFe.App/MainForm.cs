@@ -51,7 +51,9 @@ public sealed class MainForm : Form
         Text = "Prado NF-e";
         Font = Tema.Fonte;
         Tema.DefinirEscuro(_cfg.Escuro);
-        Width = 1180; Height = 760;
+        var area0 = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
+        Width = Math.Min(1180, area0.Width - 40);
+        Height = Math.Min(760, area0.Height - 40);
         MinimumSize = new Size(900, 560);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
@@ -89,15 +91,24 @@ public sealed class MainForm : Form
         fluxoChave.Controls.Add(lbChaveStatus);
         blocoChave.Controls.Add(fluxoChave);
 
-        // Barra: buscar + filtros
-        var barra = new Panel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 8) };
-        var esq = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
-        esq.Controls.AddRange(new Control[] { btBuscar, lbStatus });
-        var dir = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
+        // Barra: buscar | status (ocupa o meio, corta com "...") | filtros
+        var barra = new TableLayoutPanel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 8), ColumnCount = 3, RowCount = 1 };
+        barra.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        barra.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        barra.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        lbStatus.AutoSize = false;
+        lbStatus.AutoEllipsis = true;
+        lbStatus.Dock = DockStyle.Fill;
+        lbStatus.TextAlign = ContentAlignment.MiddleLeft;
+        lbStatus.Margin = new Padding(10, 0, 10, 0);
+        var dir = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
         foreach (var c in new Control[] { cbTipo, cbPeriodo, txFiltro }) c.Margin = new Padding(8, 5, 0, 0);
         dir.Controls.AddRange(new Control[] { cbTipo, cbPeriodo, txFiltro });
-        barra.Controls.Add(esq);
-        barra.Controls.Add(dir);
+        barra.Controls.Add(btBuscar, 0, 0);
+        barra.Controls.Add(lbStatus, 1, 0);
+        barra.Controls.Add(dir, 2, 0);
+        var dica = new ToolTip();
+        lbStatus.MouseEnter += (_, _) => dica.SetToolTip(lbStatus, lbStatus.Text);
 
         // Lista
         ConfigurarGrid();

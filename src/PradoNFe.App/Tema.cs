@@ -153,7 +153,17 @@ static class Tema
         g.DefaultCellStyle.ForeColor = Texto;
         g.DefaultCellStyle.SelectionBackColor = Selecao;
         g.DefaultCellStyle.SelectionForeColor = Texto;
+        // RowsDefaultCellStyle tem prioridade sobre DefaultCellStyle: define tudo nele também.
+        g.RowsDefaultCellStyle.BackColor = Fundo;
+        g.RowsDefaultCellStyle.ForeColor = Texto;
+        g.RowsDefaultCellStyle.SelectionBackColor = Selecao;
+        g.RowsDefaultCellStyle.SelectionForeColor = Texto;
         g.AlternatingRowsDefaultCellStyle.BackColor = LinhaAlternada;
+        g.AlternatingRowsDefaultCellStyle.ForeColor = Texto;
+        g.AlternatingRowsDefaultCellStyle.SelectionBackColor = Selecao;
+        g.AlternatingRowsDefaultCellStyle.SelectionForeColor = Texto;
+        g.BackColor = Fundo;
+        g.ForeColor = Texto;
         g.Invalidate();
     }
 
