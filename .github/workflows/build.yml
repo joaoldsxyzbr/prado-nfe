@@ -60,10 +60,11 @@ jobs:
           if (-not $teste.WaitForExit(30000)) { Stop-Process -Id $teste.Id -Force; throw 'Teste da interface expirou' }
           $res = Get-Content $saida
           Write-Host "Eventos da interface e notas listadas: $res"
-          $pulsos, $notas, $pulsosPdf, $tamanhoPdf, $rebinds, $encontradas, $restauradas = $res -split ' '
+          $pulsos, $notas, $pulsosPdf, $tamanhoPdf, $rebinds, $encontradas, $restauradas, $concorrentes, $pdfs = $res -split ' '
           if ([int]$pulsos -lt 2 -or [int]$notas -ne 2) { throw "A leitura bloqueou a janela ou perdeu notas: $res" }
           if ([int]$pulsosPdf -lt 2 -or [long]$tamanhoPdf -lt 5000) { throw "A geração do DANFE bloqueou a janela ou não criou PDF: $res" }
           if ([int]$rebinds -ne 1 -or [int]$encontradas -ne 0 -or [int]$restauradas -ne 2) { throw "O filtro repintou por tecla ou não restaurou a lista: $res" }
+          if ([int]$concorrentes -ne 0 -or [int]$pdfs -ne 2) { throw "Operações de PDF se sobrepuseram ou faltaram arquivos: $res" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($modo in 'claro', 'escuro') {
             $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru

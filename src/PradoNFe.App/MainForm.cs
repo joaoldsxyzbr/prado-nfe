@@ -355,7 +355,26 @@ public sealed class MainForm : Form
                 var encontradas = grid.Rows.Count;
                 txFiltro.Clear();
                 await Task.Delay(400);
-                File.WriteAllText(saida, $"{pulsosLista} {_linhas.Count} {pulsosPdf} {bytes} {rebinds} {encontradas} {grid.Rows.Count}");
+                var restauradas = grid.Rows.Count;
+                int simultaneos = 0, sobreposicoes = 0, arquivosPdfs = 0;
+                var alvos = _linhas.Where(l => l.Situacao == "XML completo").Take(2).ToArray();
+                void AtrasoConcorrente()
+                {
+                    if (Interlocked.Increment(ref simultaneos) > 1)
+                        Interlocked.Increment(ref sobreposicoes);
+                    try { Thread.Sleep(500); }
+                    finally { Interlocked.Decrement(ref simultaneos); }
+                }
+                if (alvos.Length == 2)
+                {
+                    ThreadPool.GetMinThreads(out var workers, out var io);
+                    if (workers < 2) ThreadPool.SetMinThreads(2, io);
+                    await Task.WhenAll(alvos.Select((l, i) => Documentos.GerarPdfAsync(l.Caminho,
+                        Path.ChangeExtension(saida, $"lote-{i}.pdf"), _verduras, AtrasoConcorrente)));
+                    arquivosPdfs = Enumerable.Range(0, 2).Count(i =>
+                        new FileInfo(Path.ChangeExtension(saida, $"lote-{i}.pdf")).Length >= 5000);
+                }
+                File.WriteAllText(saida, $"{pulsosLista} {_linhas.Count} {pulsosPdf} {bytes} {rebinds} {encontradas} {restauradas} {sobreposicoes} {arquivosPdfs}");
                 Close();
                 return;
             }
