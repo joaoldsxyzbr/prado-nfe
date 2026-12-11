@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using PradoNFe.Core;
 using PradoNFe.Sefaz;
@@ -342,7 +343,9 @@ public sealed class MainForm : Form
     // ---------------- Fluxo ----------------
 
     /// <summary>Modo de demonstração (usado só para capturas de tela no CI): --demo &lt;pasta&gt; &lt;cnpj&gt;.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public (string Pasta, string Cnpj)? Demo { get; init; }
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool DemoEscuro { get; init; }
     internal string? SaidaTesteResponsividade { get; init; }
     internal string? SaidaTesteConsulta { get; init; }
