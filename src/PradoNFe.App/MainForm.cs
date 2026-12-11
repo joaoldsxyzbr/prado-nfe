@@ -111,13 +111,24 @@ public sealed class MainForm : Form
     void MontarTela()
     {
         // Cabeçalho
-        var cab = new Panel { Dock = DockStyle.Top, Height = 88, Padding = new Padding(20, 10, 20, 8) };
+        const int alturaMinimaCabecalho = 88;
+        var cab = new Panel { Dock = DockStyle.Top, Height = alturaMinimaCabecalho, Padding = new Padding(20, 10, 20, 8) };
         var empresa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj, lbPasta });
         var botoesCab = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
         botoesCab.Controls.AddRange(new Control[] { btNavegarTela, btTema, btConfig });
         cab.Controls.Add(empresa);
         cab.Controls.Add(botoesCab);
+        void AjustarAlturaCabecalho()
+        {
+            // A área fixa de 88 px pode cortar a terceira linha quando a fonte cresce.
+            var conteudo = Math.Max(empresa.PreferredSize.Height, botoesCab.PreferredSize.Height);
+            var altura = Math.Max(alturaMinimaCabecalho, conteudo + cab.Padding.Vertical);
+            if (cab.Height != altura) cab.Height = altura;
+        }
+        empresa.Layout += (_, _) => AjustarAlturaCabecalho();
+        botoesCab.Layout += (_, _) => AjustarAlturaCabecalho();
+        AjustarAlturaCabecalho();
 
         // Bloco da chave (destaque)
         var blocoChave = new Panel { Dock = DockStyle.Top, Height = 148, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
