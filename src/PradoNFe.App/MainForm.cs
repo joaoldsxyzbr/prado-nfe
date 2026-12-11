@@ -194,7 +194,7 @@ public sealed class MainForm : Form
         btResDanfe.Click += (_, _) => { if (_ultimoXml is not null) AbrirDanfe(_ultimoXml); };
         btResPasta.Click += (_, _) => { if (_ultimoXml is not null) MostrarNaPasta(_ultimoXml); };
         btResXml.Click += (_, _) => { if (_ultimoXml is not null) SalvarXmls(new() { LinhaDe(_ultimoXml) }); };
-        btResPdf.Click += (_, _) => { if (_ultimoXml is not null) SalvarPdf(_ultimoXml); };
+        btResPdf.Click += async (_, _) => { if (_ultimoXml is not null) await SalvarPdf(_ultimoXml); };
         lbPasta.LinkClicked += (_, _) => { if (Directory.Exists(_cfg.Pasta)) Process.Start("explorer.exe", $"\"{_cfg.Pasta}\""); };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Ver DANFE", null, (_, _) => VerDanfe());
@@ -324,8 +324,14 @@ public sealed class MainForm : Form
                 batimento.Tick += (_, _) => pulsos++;
                 batimento.Start();
                 await RecarregarLista();
+                var pulsosLista = pulsos;
+                pulsos = 0;
+                var testePdf = Path.ChangeExtension(saida, ".pdf");
+                if (_linhas.FirstOrDefault(l => l.Situacao == "XML completo") is { } amostra)
+                    await GerarPdfParaArquivo(amostra.Caminho, testePdf, _verduras);
                 batimento.Stop();
-                File.WriteAllText(saida, $"{pulsos} {_linhas.Count}");
+                var bytes = File.Exists(testePdf) ? new FileInfo(testePdf).Length : 0;
+                File.WriteAllText(saida, $"{pulsosLista} {_linhas.Count} {pulsos} {bytes}");
                 Close();
                 return;
             }
@@ -838,13 +844,20 @@ public sealed class MainForm : Form
         Process.Start("explorer.exe", $"\"{pasta.SelectedPath}\"");
     }
 
-    void SalvarPdf(string caminhoXml)
+    async Task SalvarPdf(string caminhoXml)
     {
         using var dlg = new SaveFileDialog { FileName = Path.GetFileNameWithoutExtension(caminhoXml) + ".pdf", Filter = "PDF (*.pdf)|*.pdf", Title = "Salvar DANFE em PDF" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        try { UseWaitCursor = true; Documentos.GerarPdf(caminhoXml, dlg.FileName, _verduras); Status($"PDF salvo em {dlg.FileName}", Tema.Sucesso); }
+        try { UseWaitCursor = true; await GerarPdfParaArquivo(caminhoXml, dlg.FileName, _verduras); Status($"PDF salvo em {dlg.FileName}", Tema.Sucesso); }
         catch (Exception ex) { MessageBox.Show(this, $"Não consegui gerar o PDF: {ex.Message}", Text); }
         finally { UseWaitCursor = false; }
+    }
+
+    Task GerarPdfParaArquivo(string caminhoXml, string destino, Verduras? verduras)
+    {
+        if (SaidaTesteResponsividade is not null) Thread.Sleep(1200);
+        Documentos.GerarPdf(caminhoXml, destino, verduras);
+        return Task.CompletedTask;
     }
 
     void Log(string msg) => txLog.AppendText($"{DateTime.Now:HH:mm:ss}  {msg}{Environment.NewLine}");
