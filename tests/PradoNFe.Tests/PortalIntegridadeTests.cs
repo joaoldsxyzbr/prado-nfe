@@ -68,6 +68,8 @@ public sealed class PortalIntegridadeTests : IDisposable
         Directory.CreateDirectory(arm.PastaInterna);
         File.WriteAllText(Path.Combine(arm.PastaInterna, "portal.txt"), Chave);
         var antes = File.ReadAllBytes(legado.Caminho);
+        // Simula abrir a versão nova com o acervo e o marcador já gravados pela versão antiga.
+        arm = new Armazenamento(_dir);
         Assert.Null(arm.ProcurarCompleto(Loja, Chave));
         var fiscal = arm.Salvar(Loja, TipoDoc.NFe, new(2, "procNFe", Nota("<infAdic>original</infAdic>")));
         Assert.NotEqual(legado.Caminho, fiscal.Caminho);
