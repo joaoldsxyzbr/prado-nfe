@@ -71,7 +71,7 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
                 return resultado;
             }
             string[] pequeno = [chaves[0]];
-            var grande = chaves.Where((_, i) => i % 16 == 0).Take(249).Append(new string('9', 44)).ToArray();
+            var grande = Enumerable.Range(0, 249).Select(i => chaves[(i * 197) % chaves.Count]).Append(new string('9', 44)).ToArray();
             Assert.Equal(250, grande.Length);
             Assert.Contains("deslocado", Original(pequeno)[0]);
             Assert.Contains(empresas[0], Original(pequeno)[0]);
