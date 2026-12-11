@@ -62,6 +62,13 @@ e para tudo no primeiro 656. O que faltar fica marcado para continuar depois.
 
 **Limite da SEFAZ:** a distribuição só entrega documentos dos últimos ~90 dias.
 
+## Responsividade da interface
+
+- A lista de XMLs é carregada em segundo plano; a interface troca a tabela quando os dados estão prontos. Os metadados e a observação de verdureiros usam uma única leitura do XML.
+- O filtro de texto atualiza a tabela depois de uma pausa breve na digitação; Enter aplica na hora.
+- DANFE e DACTE são gerados em segundo plano. Pedidos de PDF das duas janelas entram numa fila interna, sem executar dois renders concorrentes.
+- O teste do Windows roda o executável portátil com XMLs fictícios, verifica que a janela processa eventos durante leituras e PDFs demorados, confere filtro e dois PDFs em sequência. Ele não consulta a SEFAZ nem usa certificado real.
+
 ## Desenvolvimento
 
 - .NET 8 (app WinForms) + biblioteca [ZeusFiscal](https://github.com/Hercules-NET/ZeusFiscal) (LGPL-2.1)
