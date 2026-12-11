@@ -82,6 +82,22 @@ jobs:
             $v = [version](($pacote -split '/')[1])
             if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw "Payload afetado pelo advisory: $pacote" }
           }
+      - name: Diagnóstico .NET 10 com a mesma fixture em dois empacotamentos
+        if: github.ref == 'refs/heads/trabalho/prado-net10'
+        shell: pwsh
+        run: |
+          dotnet publish src/PradoNFe.App -c Release --no-restore -o diagnostico-multifile -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=false -p:EnableCompressionInSingleFile=false
+          if ($LASTEXITCODE -ne 0) { throw 'Build de diagnóstico multifile falhou' }
+          New-Item -ItemType Directory -Force captura | Out-Null
+          $fixture = "$PWD/tests/fixtures/nfe-exemplo.xml"
+          foreach ($caso in 'publish', 'diagnostico-multifile') {
+            $alvo = "$PWD/captura/danfe-net10-$caso.pdf"
+            $p = Start-Process "$caso/PradoNFe.exe" -ArgumentList '--danfe-teste', $fixture, $alvo -PassThru
+            if (-not $p.WaitForExit(30000)) { Stop-Process -Id $p.Id -Force; throw "Diagnóstico expirou em $caso" }
+            $bytes = if (Test-Path $alvo) { (Get-Item $alvo).Length } else { 0 }
+            Write-Host "DANFE .NET 10: $caso; exit=$($p.ExitCode); bytes=$bytes"
+            if (Test-Path "$alvo.erro.txt") { Get-Content "$alvo.erro.txt" }
+          }
       - name: Conferir DANFE e tirar print da tela (modo demonstração)
         shell: pwsh
         run: |
