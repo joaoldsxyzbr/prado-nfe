@@ -16,7 +16,15 @@ static class Program
         if (a.Length >= 4 && a[1] == "--danfe-teste")
         {
             // Usado no CI para garantir que o DANFE funciona dentro do .exe único.
-            Documentos.GerarPdf(a[2], a[3], PradoNFe.Core.Verduras.Padrao(), previaInternaNfe: a.Length >= 5 && a[4] == "--previa-interna");
+            try
+            {
+                Documentos.GerarPdf(a[2], a[3], PradoNFe.Core.Verduras.Padrao(), previaInternaNfe: a.Length >= 5 && a[4] == "--previa-interna");
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(a[3] + ".erro.txt", ex.ToString());
+                Environment.ExitCode = 1;
+            }
             return;
         }
 
