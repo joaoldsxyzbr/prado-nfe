@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna, fix/integridade-consulta-nfe, fix/cabecalho-consulta-sem-corte, experiencia/prado-consulta-integrada]
+    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna, fix/integridade-consulta-nfe, fix/cabecalho-consulta-sem-corte, experiencia/prado-consulta-integrada, experiencia/prado-indice-local-sefiscal]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
