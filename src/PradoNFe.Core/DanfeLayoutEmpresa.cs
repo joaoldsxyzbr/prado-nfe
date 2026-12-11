@@ -29,12 +29,24 @@ public static class DanfeLayoutEmpresa
         Configurar("memDadosEmitente", ("Left", "8"), ("Top", "46"), ("Width", "293"), ("Height", "48"),
             ("HorzAlign", "Left"), ("VertAlign", "Top"), ("WordWrap", "true"),
             ("Padding", "0, 0, 0, 0"), ("Font", "Times New Roman, 8pt"));
+        if (Objeto("memDadosEmitente") is { } endereco && (string?)endereco.Attribute("Text") is { } campos)
+            endereco.SetAttributeValue("Text", campos.Replace(", [NFe.NFe.infNFe.emit.enderEmit.xMun]",
+                "\n[NFe.NFe.infNFe.emit.enderEmit.xMun]", StringComparison.Ordinal));
         Configurar("Text209", ("Left", "8"), ("Top", "96"), ("Width", "293"), ("Height", "19"),
             ("HorzAlign", "Left"), ("VertAlign", "Center"),
             ("Padding", "0, 0, 0, 0"), ("Font", "Times New Roman, 8pt"));
         Configurar("Memo9", ("Font", "Times New Roman, 13pt, style=Bold"));
         Configurar("Memo6", ("Font", "Times New Roman, 6pt, style=Bold"));
-        Configurar("TextChaveAcesso", ("Font", "Times New Roman, 10pt, style=Bold"));
+        // Onze grupos de quatro dígitos precisam caber inteiros numa só linha.
+        Configurar("TextChaveAcesso", ("Font", "Times New Roman, 9pt, style=Bold"), ("WordWrap", "false"),
+            ("Padding", "1, 1, 1, 1"));
+        // Preserva as frases do canhoto também com nomes mais longos.
+        Configurar("Canhoto", ("Height", "97.57"));
+        Configurar("Memo2", ("Height", "56"), ("WordWrap", "true"), ("Padding", "3, 2, 3, 2"));
+        Configurar("Memo3", ("Top", "56"));
+        Configurar("Memo4", ("Top", "56"));
+        Configurar("Memo17", ("Height", "86.24"));
+        Configurar("Line1", ("Top", "92.01"));
         Configurar("Memo79", ("Fill.Color", "WhiteSmoke"), ("Font", "Times New Roman, 6pt, style=Bold"));
         Configurar("Memo80", ("Font", "Times New Roman, 10pt, style=Bold"));
         // Abre espaço real para duas linhas, deslocando o restante do quadro.

@@ -10,6 +10,10 @@ public class DanfeLayoutEmpresaTests
     {
         var modelo = XDocument.Parse("""
             <Report><ReportPage PaperWidth="210" PaperHeight="297" LeftMargin="6">
+              <ReportTitleBand Name="Canhoto" Height="79.37">
+                <TextObject Name="Memo2" Text="[Canhoto]" Height="37.8" WordWrap="false"/>
+                <TextObject Name="Memo3" Top="37.8"/>
+              </ReportTitleBand>
               <PictureObject Name="poEmitLogo" Width="91.25"/>
               <TextObject Name="Text1" Text="[Emitente]"/>
               <TextObject Name="TextChaveAcesso" Text="[Chave]"/>
@@ -21,6 +25,9 @@ public class DanfeLayoutEmpresaTests
         DanfeLayoutEmpresa.Aplicar(modelo);
         Assert.True(XNode.DeepEquals(original, Objeto(modelo, "BarcodeChave")));
         Assert.Equal("[Chave]", (string?)Objeto(modelo, "TextChaveAcesso").Attribute("Text"));
+        Assert.Equal("Times New Roman, 9pt, style=Bold", (string?)Objeto(modelo, "TextChaveAcesso").Attribute("Font"));
+        Assert.Equal("true", (string?)Objeto(modelo, "Memo2").Attribute("WordWrap"));
+        Assert.Equal((decimal)Objeto(modelo, "Memo2").Attribute("Height")!, (decimal)Objeto(modelo, "Memo3").Attribute("Top")!);
         Assert.Equal("[Total]", (string?)Objeto(modelo, "Memo80").Attribute("Text"));
         Assert.Equal("2", (string?)Objeto(modelo, "Memo80").Attribute("Format.DecimalDigits"));
         Assert.Equal("293", (string?)Objeto(modelo, "Text1").Attribute("Width"));
