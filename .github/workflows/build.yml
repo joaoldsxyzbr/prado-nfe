@@ -65,8 +65,13 @@ jobs:
       - name: Conferir executável portátil e grafo publicado
         shell: pwsh
         run: |
-          $arquivos = @(Get-ChildItem publish -File)
-          if ($arquivos.Count -ne 1 -or $arquivos[0].Name -ne 'PradoNFe.exe') { throw 'Publish não produziu um único executável' }
+          $publicados = @(Get-ChildItem publish -Recurse -File)
+          Write-Host "Saída bruta do SDK: $($publicados.Name -join ', ')"
+          if (-not (Test-Path publish/PradoNFe.exe -PathType Leaf)) { throw 'Executável portátil ausente' }
+          # Rode os testes e entregue somente o .exe, sem sidecars disponíveis no mesmo diretório.
+          Move-Item publish publish-sdk
+          New-Item -ItemType Directory publish | Out-Null
+          Copy-Item publish-sdk/PradoNFe.exe publish/PradoNFe.exe
           $deps = @(Get-ChildItem src/PradoNFe.App/bin/Release -Filter PradoNFe.deps.json -Recurse | Where-Object { $_.Directory.Name -eq 'win-x64' })
           if ($deps.Count -ne 1) { throw 'Manifesto de dependências win-x64 não encontrado' }
           $manifesto = Get-Content $deps[0].FullName -Raw | ConvertFrom-Json -AsHashtable
