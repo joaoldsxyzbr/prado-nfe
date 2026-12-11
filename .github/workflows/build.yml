@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna]
+    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna, trabalho/prado-compatibilidade, trabalho/prado-net10]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -36,8 +36,46 @@ jobs:
             10.0.x
       - name: Testes
         run: dotnet test tests/PradoNFe.Tests -c Release
+      - name: Conferir dependências de criptografia win-x64
+        shell: pwsh
+        run: |
+          dotnet restore src/PradoNFe.App -p:NuGetAuditMode=all -r win-x64
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no restore auditado' }
+          $a = Get-Content src/PradoNFe.App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
+          $target = @($a.targets.Keys | Where-Object { $_ -like '*/win-x64' })
+          if ($target.Count -ne 1) { throw 'Grafo win-x64 não encontrado' }
+          $libs = $a.targets[$target[0]]
+          foreach ($nome in 'Microsoft.Bcl.Cryptography', 'System.Formats.Cbor', 'System.Text.Json', 'System.Security.Cryptography.Xml') {
+            $pacotes = @($libs.Keys | Where-Object { $_ -like "$nome/*" })
+            foreach ($pacote in $pacotes) {
+              Write-Host "$pacote para $($target[0])"
+              $versao = [version](($pacote -split '/')[1])
+              if ($nome -ne 'System.Security.Cryptography.Xml' -and (($versao.Major -eq 10 -and $versao -lt [version]'10.0.16') -or $versao -eq [version]'11.0.0')) {
+                throw "Dependência afetada por GHSA-jhxf-6qff-p2jg: $pacote"
+              }
+            }
+          }
+          $runtime = @($a.project.frameworks.Values | ForEach-Object { $_.downloadDependencies } | ForEach-Object { $_ } | Where-Object { $_.name -eq 'Microsoft.NETCore.App.Runtime.win-x64' })
+          foreach ($p in $runtime) {
+            Write-Host "$($p.name) $($p.version)"
+            $v = [version](($p.version -replace '[\[\] ]','' -split ',')[0])
+            if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw 'Runtime win-x64 afetado pelo advisory' }
+          }
       - name: Gerar .exe portátil
         run: dotnet publish src/PradoNFe.App -c Release -o publish
+      - name: Conferir executável portátil e grafo publicado
+        shell: pwsh
+        run: |
+          $arquivos = @(Get-ChildItem publish -File)
+          if ($arquivos.Count -ne 1 -or $arquivos[0].Name -ne 'PradoNFe.exe') { throw 'Publish não produziu um único executável' }
+          $deps = @(Get-ChildItem src/PradoNFe.App/bin/Release -Filter PradoNFe.deps.json -Recurse | Where-Object { $_.Directory.Name -eq 'win-x64' })
+          if ($deps.Count -ne 1) { throw 'Manifesto de dependências win-x64 não encontrado' }
+          $manifesto = Get-Content $deps[0].FullName -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($pacote in $manifesto.libraries.Keys | Where-Object { $_ -match '^(Microsoft.Bcl.Cryptography|System.Text.Json|System.Formats.Cbor|runtimepack.Microsoft.NETCore.App.Runtime.win-x64)/' }) {
+            Write-Host "Manifesto do executável: $pacote"
+            $v = [version](($pacote -split '/')[1])
+            if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw "Payload afetado pelo advisory: $pacote" }
+          }
       - name: Conferir DANFE e tirar print da tela (modo demonstração)
         shell: pwsh
         run: |
