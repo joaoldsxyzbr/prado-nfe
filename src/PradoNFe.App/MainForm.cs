@@ -12,6 +12,7 @@ public sealed class MainForm : Form
     bool _atualizandoEmpresas;
     bool _gerandoPdf;
     int _aplicacoesFiltroTeste;
+    readonly System.Windows.Forms.Timer _timerFiltro = new() { Interval = 150 };
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5 * 60 * 1000 };
     bool _ocupado;
     List<LinhaDoc> _linhas = new();
@@ -186,7 +187,19 @@ public sealed class MainForm : Form
         btLote.Click += async (_, _) => await AbrirLote();
         btPortal.Click += async (_, _) => await AbrirPortal();
         cbPeriodo.SelectedIndexChanged += (_, _) => AplicarFiltro();
-        txFiltro.TextChanged += (_, _) => AplicarFiltro();
+        _timerFiltro.Tick += (_, _) => AplicarFiltro();
+        Disposed += (_, _) => _timerFiltro.Dispose();
+        txFiltro.TextChanged += (_, _) =>
+        {
+            _timerFiltro.Stop();
+            _timerFiltro.Start();
+        };
+        txFiltro.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            AplicarFiltro();
+        };
         grid.CellDoubleClick += async (_, e) => { if (e.RowIndex >= 0) await VerDanfe(); };
         grid.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await VerDanfe(); } };
         grid.SelectionChanged += (_, _) => AtualizarBotoesAcao();
@@ -653,6 +666,7 @@ public sealed class MainForm : Form
 
     void AplicarFiltro()
     {
+        _timerFiltro.Stop();
         if (SaidaTesteResponsividade is not null) _aplicacoesFiltroTeste++;
         IEnumerable<LinhaDoc> q = _linhas;
         if (_tipoSel() == 1) q = q.Where(l => l.Tipo == "NFe");
@@ -869,12 +883,8 @@ public sealed class MainForm : Form
 
     Task<string> GerarPdfParaArquivo(string caminhoXml, string? destino, Verduras? verduras)
     {
-        var testeLento = SaidaTesteResponsividade is not null;
-        return Task.Run(() =>
-        {
-            if (testeLento) Thread.Sleep(1200);
-            return Documentos.GerarPdf(caminhoXml, destino, verduras);
-        });
+        Action? atraso = SaidaTesteResponsividade is null ? null : () => Thread.Sleep(1200);
+        return Documentos.GerarPdfAsync(caminhoXml, destino, verduras, atraso);
     }
 
     async Task DurantePdf(Func<Task> operacao)

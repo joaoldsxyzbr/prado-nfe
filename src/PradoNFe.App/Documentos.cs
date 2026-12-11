@@ -94,6 +94,14 @@ public sealed class Documentos
         Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
     }
 
+    // Compartilhado pelas janelas principal e de várias chaves.
+    internal static Task<string> GerarPdfAsync(string caminhoXml, string? destino, Verduras? verduras, Action? antes = null) =>
+        Task.Run(() =>
+        {
+            antes?.Invoke();
+            return GerarPdf(caminhoXml, destino, verduras);
+        });
+
     /// <summary>Gera o PDF e devolve o caminho. Se destino for nulo, usa a pasta temporária.</summary>
     public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null)
     {

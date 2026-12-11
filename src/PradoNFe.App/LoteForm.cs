@@ -15,6 +15,7 @@ public sealed class LoteForm : Form
     readonly CotaChave _cota;
     readonly List<ItemLote> _itens = new();
     CancellationTokenSource? _cts;
+    bool _gerandoPdfs;
 
     readonly TextBox txChaves = new()
     {
@@ -68,7 +69,7 @@ public sealed class LoteForm : Form
         txChaves.TextChanged += (_, _) => Contar();
         btBaixar.Click += async (_, _) => await Baixar();
         btParar.Click += (_, _) => { _cts?.Cancel(); btParar.Enabled = false; lbResumo.Text = "Parando depois da nota atual..."; };
-        btPdfs.Click += (_, _) => GerarPdfs();
+        btPdfs.Click += async (_, _) => await GerarPdfs();
         btCopiarFalhas.Click += (_, _) =>
         {
             var falta = _itens.Where(i => i.Estado is not (EstadoItemLote.Baixado or EstadoItemLote.JaTinha)).Select(i => i.Chave).ToList();
@@ -77,10 +78,19 @@ public sealed class LoteForm : Form
             lbResumo.Text = $"{falta.Count} chave(s) copiada(s).";
         };
         btFechar.Click += (_, _) => Close();
-        grid.CellDoubleClick += (_, e) =>
+        grid.CellDoubleClick += async (_, e) =>
         {
-            if (e.RowIndex >= 0 && _itens[e.RowIndex].Caminho is { } c)
-                try { Documentos.AbrirPdf(c, _verduras); } catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
+            if (e.RowIndex >= 0 && e.RowIndex < _itens.Count && _itens[e.RowIndex].Caminho is { } c)
+                await DurantePdfs(async () =>
+                {
+                    lbResumo.Text = "Gerando PDF...";
+                    var pdf = await Documentos.GerarPdfAsync(c, null, _verduras);
+                    if (!IsDisposed && !Disposing)
+                    {
+                        Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
+                        lbResumo.Text = "PDF aberto no leitor padrão.";
+                    }
+                });
         };
         FormClosing += (_, e) =>
         {
@@ -148,11 +158,12 @@ public sealed class LoteForm : Form
             ? $"Nenhuma chave válida ainda.  ·  Vagas na SEFAZ nesta hora: {vagas}"
             : $"{chaves.Count} chave(s) válida(s){(cte > 0 ? $" ({cte} de CT-e, que a SEFAZ não libera pela chave)" : "")}  ·  vagas na SEFAZ nesta hora: {vagas}";
         lbContagem.ForeColor = chaves.Count > vagas ? Tema.Alerta : Tema.TextoSuave;
-        btBaixar.Enabled = chaves.Count > 0 && !btParar.Enabled;
+        btBaixar.Enabled = chaves.Count > 0 && !txChaves.ReadOnly && !_gerandoPdfs;
     }
 
     async Task Baixar()
     {
+        if (_gerandoPdfs || txChaves.ReadOnly) return;
         var chaves = Chaves.Extrair(txChaves.Text);
         if (chaves.Count == 0) return;
         _itens.Clear();
@@ -198,33 +209,57 @@ public sealed class LoteForm : Form
         int erro = _itens.Count(i => i.Estado is EstadoItemLote.Erro or EstadoItemLote.Interrompido);
         lbResumo.Text = $"{ok} de {_itens.Count} com XML" + (pend > 0 ? $"  ·  {pend} aguardando a SEFAZ" : "") + (erro > 0 ? $"  ·  {erro} com problema" : "");
         lbResumo.ForeColor = erro > 0 ? Tema.Alerta : Tema.Sucesso;
-        btPdfs.Enabled = ok > 0 && !btParar.Enabled;
+        btPdfs.Enabled = ok > 0 && !txChaves.ReadOnly && !_gerandoPdfs;
     }
 
-    void GerarPdfs()
+    Task GerarPdfs() => DurantePdfs(async () =>
     {
-        var prontos = _itens.Where(i => i.Caminho is not null && i.Estado is EstadoItemLote.Baixado or EstadoItemLote.JaTinha).ToList();
-        if (prontos.Count == 0) return;
+        var prontos = _itens.Where(i => i.Caminho is not null && i.Estado is EstadoItemLote.Baixado or EstadoItemLote.JaTinha).ToArray();
+        if (prontos.Length == 0) return;
         using var dlg = new FolderBrowserDialog { Description = "Onde salvar os PDFs", UseDescriptionForTitle = true };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        int ok = 0;
-        UseWaitCursor = true;
-        try
+        var pasta = dlg.SelectedPath;
+        int ok = 0, erros = 0;
+        for (var i = 0; i < prontos.Length; i++)
         {
-            foreach (var it in prontos)
+            if (IsDisposed || Disposing) return;
+            var it = prontos[i];
+            lbResumo.Text = $"Gerando PDF {i + 1}/{prontos.Length}...";
+            try
             {
-                try
-                {
-                    Documentos.GerarPdf(it.Caminho!, Path.Combine(dlg.SelectedPath, it.Chave + ".pdf"), _verduras);
-                    ok++;
-                    lbResumo.Text = $"Gerando PDFs... {ok}/{prontos.Count}";
-                    Application.DoEvents();
-                }
-                catch (Exception ex) { it.Mensagem += $" (PDF: {ex.Message})"; }
+                await Documentos.GerarPdfAsync(it.Caminho!, Path.Combine(pasta, it.Chave + ".pdf"), _verduras);
+                ok++;
+            }
+            catch (Exception ex)
+            {
+                it.Mensagem += $" (PDF: {ex.Message})";
+                erros++;
             }
         }
-        finally { UseWaitCursor = false; }
-        lbResumo.Text = $"{ok} PDF(s) salvos.";
-        Process.Start("explorer.exe", $"\"{dlg.SelectedPath}\"");
+        if (IsDisposed || Disposing) return;
+        grid.Invalidate();
+        lbResumo.Text = erros == 0 ? $"{ok} PDF(s) salvos." : $"{ok} PDF(s) salvos, {erros} com erro.";
+        if (ok > 0) Process.Start("explorer.exe", $"\"{pasta}\"");
+    });
+
+    async Task DurantePdfs(Func<Task> operacao)
+    {
+        if (_gerandoPdfs || txChaves.ReadOnly) return;
+        _gerandoPdfs = true;
+        btBaixar.Enabled = btPdfs.Enabled = false;
+        try { await operacao(); }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && !Disposing) lbResumo.Text = $"Não consegui gerar ou abrir o PDF: {ex.Message}";
+        }
+        finally
+        {
+            _gerandoPdfs = false;
+            if (!IsDisposed && !Disposing)
+            {
+                btPdfs.Enabled = _itens.Any(i => i.Caminho is not null && i.Estado is EstadoItemLote.Baixado or EstadoItemLote.JaTinha);
+                Contar();
+            }
+        }
     }
 }
