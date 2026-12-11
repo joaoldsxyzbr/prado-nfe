@@ -118,6 +118,9 @@ public sealed class Documentos
     {
         var xml = File.ReadAllText(caminhoXml);
         var info = InfoXml.Ler(xml);
+        // A combinação 128-C/128-A para a chave alfanumérica ainda não foi validada no renderizador.
+        if (info.Chave is { } chave && Chaves.EhAlfanumerica(chave))
+            throw new InvalidOperationException("O PDF desta chave alfanumérica ainda não está disponível. Você pode abrir ou exportar o XML original.");
         var dir = Path.Combine(Path.GetTempPath(), "PradoNFe");
         Directory.CreateDirectory(dir);
         var previa = previaInternaNfe && info.Tipo == TipoDoc.NFe;
