@@ -375,6 +375,8 @@ public sealed class MainForm : Form
             MostrarPasta();
             if (SaidaTesteConsulta is { } saidaConsulta)
             {
+                try
+                {
                 var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
                 var chaves = new[] {
                     "35261211222333000181550010000012341000012349",
@@ -404,12 +406,13 @@ public sealed class MainForm : Form
                         pastaConsulta.Add($"{largura}x{altura} texto {escala:0.##}x: cabeçalho={rotulos.All(VisivelPorInteiro)} comandos={comandos.All(VisivelPorInteiro)} link={pasta} linkY={dentro.Bottom} areaY={limite.Bottom} dpi={DeviceDpi}");
                         if (DemoEscuro && escala == 1.25f)
                         {
-                            BringToFront();
-                            Refresh();
-                            using var imagem = new Bitmap(Width, Height);
-                            using var grafico = Graphics.FromImage(imagem);
-                            grafico.CopyFromScreen(Location, Point.Empty, Size);
-                            imagem.Save(Path.ChangeExtension(saidaConsulta, ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                            try
+                            {
+                                using var imagem = new Bitmap(Width, Height);
+                                DrawToBitmap(imagem, new Rectangle(Point.Empty, Size));
+                                imagem.Save(Path.ChangeExtension(saidaConsulta, ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            catch (Exception ex) { pastaConsulta.Add($"Renderização do teste: {ex}"); }
                         }
                     }
                     finally
@@ -429,6 +432,8 @@ public sealed class MainForm : Form
                 var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
                     bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
                 File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\n{string.Join(Environment.NewLine, pastaConsulta)}");
+                }
+                catch (Exception ex) { File.WriteAllText(saidaConsulta, ex.ToString()); }
                 Close();
                 return;
             }
