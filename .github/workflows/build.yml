@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna]
+    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna, trabalho/prado-busca-local]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -36,6 +36,8 @@ jobs:
             10.0.x
       - name: Testes
         run: dotnet test tests/PradoNFe.Tests -c Release
+      - name: Medir busca local em 4000 XMLs
+        run: dotnet test tests/PradoNFe.Tests -c Release --no-build --filter BuscaLocalBenchmark --logger "console;verbosity=detailed"
       - name: Gerar .exe portátil
         run: dotnet publish src/PradoNFe.App -c Release -o publish
       - name: Conferir DANFE e tirar print da tela (modo demonstração)
