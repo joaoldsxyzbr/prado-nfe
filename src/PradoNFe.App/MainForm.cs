@@ -313,6 +313,7 @@ public sealed class MainForm : Form
     public (string Pasta, string Cnpj)? Demo { get; init; }
     public bool DemoEscuro { get; init; }
     internal string? SaidaTesteResponsividade { get; init; }
+    internal string? SaidaTesteConsulta { get; init; }
 
     async Task Iniciar()
     {
@@ -331,6 +332,18 @@ public sealed class MainForm : Form
             lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado A1 válido até {_cert.Validade:dd/MM/yyyy}";
             cbPeriodo.SelectedIndex = 4;
             MostrarPasta();
+            if (SaidaTesteConsulta is { } saidaConsulta)
+            {
+                var chaves = new[] {
+                    "35261211222333000181550010000012341000012349",
+                    "35261211222333000181550010000012351000012354",
+                };
+                txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
+                await BaixarChave();
+                File.WriteAllText(saidaConsulta, lbChaveStatus.Text);
+                Close();
+                return;
+            }
             if (SaidaTesteResponsividade is { } saida)
             {
                 // Atraso reproduzível no caminho real de leitura da lista, sem certificado ou rede.

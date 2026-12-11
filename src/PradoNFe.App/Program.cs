@@ -30,6 +30,8 @@ static class Program
             DemoEscuro = args.Length >= 5 && args[4] == "escuro",
             SaidaTesteResponsividade = demo is not null && args.Length >= 7 && args[5] == "--teste-responsividade"
                 ? args[6] : null,
+            SaidaTesteConsulta = demo is not null && args.Length >= 7 && args[5] == "--teste-consulta"
+                ? args[6] : null,
         });
     }
 }
