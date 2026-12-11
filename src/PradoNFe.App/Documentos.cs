@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Xml.Linq;
 using CTe.Dacte.Base;
 using CTe.Dacte.OpenFast;
 using DFe.Utils;
@@ -64,11 +65,12 @@ public sealed class Documentos
         if (_cache.TryGetValue(arq, out var c) && c.Mtime == mtime) return c.Linha;
         try
         {
-            var i = InfoXml.Ler(File.ReadAllText(arq));
+            var doc = XDocument.Load(arq);
+            var i = InfoXml.Ler(doc);
             var sit = i.CSitNFe == "3" ? "Cancelada (resumo)" : situacao;
             string? obs = null;
             if (_verduras is not null && tipo == "NFe" && situacao == "XML completo"
-                && ResumoVerduras(arq, _verduras) is { } rv)
+                && ResumoVerduras(doc, _verduras) is { } rv)
                 obs = rv.NaoMapeados == 0 ? $"Verduras {rv.Mapeados}/{rv.Total}" : $"Verduras {rv.Mapeados}/{rv.Total} (falta código)";
             // Baixado pelo portal sem a assinatura original: serve para conferir, não para escriturar.
             if (situacao == "XML completo" && i.Chave is not null && _portal.Contains(i.Chave))
@@ -149,10 +151,15 @@ public sealed class Documentos
     /// <summary>Resumo para a lista: "Verduras 12/14" (null se o emitente não é verdureiro).</summary>
     public static ResumoVerduras? ResumoVerduras(string caminhoXml, Verduras verduras)
     {
+        try { return ResumoVerduras(XDocument.Load(caminhoXml), verduras); }
+        catch { return null; }
+    }
+
+    static ResumoVerduras? ResumoVerduras(XDocument doc, Verduras verduras)
+    {
         try
         {
-            var doc = System.Xml.Linq.XDocument.Load(caminhoXml);
-            System.Xml.Linq.XElement? E(System.Xml.Linq.XElement? x, string n) => x?.Elements().FirstOrDefault(e => e.Name.LocalName == n);
+            XElement? E(XElement? x, string n) => x?.Elements().FirstOrDefault(e => e.Name.LocalName == n);
             var inf = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "infNFe");
             var emit = E(inf, "emit");
             var itens = inf?.Elements().Where(e => e.Name.LocalName == "det")

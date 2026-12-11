@@ -340,6 +340,12 @@ public sealed class MainForm : Form
                 batimento.Start();
                 await RecarregarLista();
                 var pulsosLista = pulsos;
+                if (!_linhas.Any(l => l.Obs?.StartsWith("Verduras 3/4", StringComparison.Ordinal) == true))
+                {
+                    File.WriteAllText(saida, "Falha: observação de verdureiro ausente.");
+                    Close();
+                    return;
+                }
                 pulsos = 0;
                 var testePdf = Path.ChangeExtension(saida, ".pdf");
                 if (_linhas.FirstOrDefault(l => l.Situacao == "XML completo") is { } amostra)

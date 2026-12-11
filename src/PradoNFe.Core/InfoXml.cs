@@ -18,10 +18,12 @@ public sealed record InfoXml(
     decimal? Valor,
     string? Numero)
 {
-    public static InfoXml Ler(string xml)
+    public static InfoXml Ler(string xml) => Ler(XDocument.Parse(xml));
+
+    public static InfoXml Ler(XDocument doc)
     {
-        var doc = XDocument.Parse(xml);
-        var raiz = doc.Root!.Name.LocalName;
+        ArgumentNullException.ThrowIfNull(doc);
+        var raiz = doc.Root?.Name.LocalName ?? throw new InvalidDataException("XML sem elemento raiz.");
 
         string? V(string nome) => doc.Descendants().FirstOrDefault(e => e.Name.LocalName == nome)?.Value;
         string? VDentro(string pai, string nome) =>
