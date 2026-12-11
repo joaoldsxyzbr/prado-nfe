@@ -94,13 +94,22 @@ public sealed class Documentos
         Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
     }
 
-    // Compartilhado pelas janelas principal e de várias chaves.
-    internal static Task<string> GerarPdfAsync(string caminhoXml, string? destino, Verduras? verduras, Action? antes = null) =>
-        Task.Run(() =>
+    // As duas janelas compartilham os layouts temporários e o renderizador de PDF.
+    static readonly SemaphoreSlim FilaPdf = new(1, 1);
+
+    internal static async Task<string> GerarPdfAsync(string caminhoXml, string? destino, Verduras? verduras, Action? antes = null)
+    {
+        await FilaPdf.WaitAsync().ConfigureAwait(false);
+        try
         {
-            antes?.Invoke();
-            return GerarPdf(caminhoXml, destino, verduras);
-        });
+            return await Task.Run(() =>
+            {
+                antes?.Invoke();
+                return GerarPdf(caminhoXml, destino, verduras);
+            }).ConfigureAwait(false);
+        }
+        finally { FilaPdf.Release(); }
+    }
 
     /// <summary>Gera o PDF e devolve o caminho. Se destino for nulo, usa a pasta temporária.</summary>
     public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null)
