@@ -295,6 +295,7 @@ public sealed class MainForm : Form
     /// <summary>Modo de demonstração (usado só para capturas de tela no CI): --demo &lt;pasta&gt; &lt;cnpj&gt;.</summary>
     public (string Pasta, string Cnpj)? Demo { get; init; }
     public bool DemoEscuro { get; init; }
+    internal string? SaidaTesteResponsividade { get; init; }
 
     void Iniciar()
     {
@@ -313,6 +314,19 @@ public sealed class MainForm : Form
             lbCnpj.Text = $"CNPJ {Formatar.Cnpj(_cert.Cnpj)}  ·  certificado A1 válido até {_cert.Validade:dd/MM/yyyy}";
             cbPeriodo.SelectedIndex = 4;
             MostrarPasta();
+            if (SaidaTesteResponsividade is { } saida)
+            {
+                // Atraso reproduzível no caminho real de leitura da lista, sem certificado ou rede.
+                var pulsos = 0;
+                using var batimento = new System.Windows.Forms.Timer { Interval = 100 };
+                batimento.Tick += (_, _) => pulsos++;
+                batimento.Start();
+                RecarregarLista();
+                batimento.Stop();
+                File.WriteAllText(saida, $"{pulsos} {_linhas.Count}");
+                Close();
+                return;
+            }
             RecarregarLista();
             if (_linhas.FirstOrDefault() is { } primeira) ChaveResultado("XML baixado.", primeira.Caminho);
             Status("Última busca: 10/12 13:25. A SEFAZ só permite nova busca às 14:25.");
@@ -564,6 +578,7 @@ public sealed class MainForm : Form
 
     void RecarregarLista()
     {
+        if (SaidaTesteResponsividade is not null) Thread.Sleep(1200);
         var empresas = Empresas;
         var varias = empresas.Count > 1;
         _linhas = Directory.Exists(_cfg.Pasta)

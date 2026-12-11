@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/interface-responsiva]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -54,6 +54,14 @@ jobs:
           Copy-Item tests/fixtures/nfe-exemplo.xml "$d/35261211222333000181550010000012341000012345.xml"
           $f = "$PWD/demo/12345678000276/NFe/2026-12"; New-Item -ItemType Directory -Force $f | Out-Null
           Copy-Item tests/fixtures/nfe-verduras.xml "$f/35261211222333000181550010000012351000012356.xml"
+          # A leitura lenta deve deixar o Windows pintar e processar eventos.
+          $saida = "$PWD/captura/responsividade.txt"
+          $teste = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, 'claro', '--teste-responsividade', $saida -PassThru
+          if (-not $teste.WaitForExit(30000)) { Stop-Process -Id $teste.Id -Force; throw 'Teste da interface expirou' }
+          $res = Get-Content $saida
+          Write-Host "Eventos da interface e notas listadas: $res"
+          $pulsos, $notas = $res -split ' '
+          if ([int]$pulsos -lt 2 -or [int]$notas -ne 2) { throw "A leitura bloqueou a janela ou perdeu notas: $res" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($modo in 'claro', 'escuro') {
             $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru

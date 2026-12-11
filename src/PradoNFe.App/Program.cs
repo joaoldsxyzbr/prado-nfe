@@ -24,6 +24,12 @@ static class Program
         Application.ThreadException += (_, e) => MessageBox.Show(e.Exception.Message, "Prado NF-e - erro");
         var args = Environment.GetCommandLineArgs();
         var demo = args.Length >= 4 && args[1] == "--demo" ? (args[2], args[3]) : ((string, string)?)null;
-        Application.Run(new MainForm { Demo = demo, DemoEscuro = args.Length >= 5 && args[4] == "escuro" });
+        Application.Run(new MainForm
+        {
+            Demo = demo,
+            DemoEscuro = args.Length >= 5 && args[4] == "escuro",
+            SaidaTesteResponsividade = demo is not null && args.Length >= 7 && args[5] == "--teste-responsividade"
+                ? args[6] : null,
+        });
     }
 }
