@@ -82,6 +82,16 @@ jobs:
             $v = [version](($pacote -split '/')[1])
             if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw "Payload afetado pelo advisory: $pacote" }
           }
+      - uses: actions/checkout@v4
+        if: github.ref == 'refs/heads/trabalho/prado-net10'
+        with:
+          ref: 590850ebfb60b9405c7a8b25f0c28c243fe9b886
+          path: baseline-net8
+          submodules: true
+      - uses: actions/setup-python@v5
+        if: github.ref == 'refs/heads/trabalho/prado-net10'
+        with:
+          python-version: '3.12'
       - name: Diagnóstico .NET 10 com a mesma fixture em dois empacotamentos
         if: github.ref == 'refs/heads/trabalho/prado-net10'
         shell: pwsh
@@ -178,6 +188,39 @@ jobs:
             $bmp.Save("$PWD/captura/tela-$modo.png"); Stop-Process -Id $app.Id -Force
             Start-Sleep -Seconds 2
           }
+      - name: Comparar DANFE completo e prévia contra .NET 8
+        if: github.ref == 'refs/heads/trabalho/prado-net10'
+        shell: pwsh
+        run: |
+          dotnet publish baseline-net8/src/PradoNFe.App -c Release -o baseline-publish
+          if ($LASTEXITCODE -ne 0) { throw 'Build .NET 8 de referência falhou' }
+          New-Item -ItemType Directory baseline-portatil | Out-Null
+          Copy-Item baseline-publish/PradoNFe.exe baseline-portatil/PradoNFe.exe
+          $base = (Get-Content baseline-net8/src/PradoNFe.App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable)
+          $novo = (Get-Content src/PradoNFe.App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable)
+          $atual = @($novo.libraries.Keys | Where-Object { $_ -match '^FastReport.OpenSource(?:.Export.PdfSimple)?/' })
+          $atual | ForEach-Object { Write-Host "FastReport no grafo candidato: $_" }
+          if ($atual.Count -ne 2 -or @($atual | Where-Object { $_ -notlike '*/2026.1.4' }).Count -ne 0) { throw 'Versões reais do FastReport divergiram do experimento' }
+          $baseNomes = @($base.libraries.Keys | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique)
+          $novoNomes = @($novo.libraries.Keys | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique)
+          Compare-Object $baseNomes $novoNomes | Out-String | Write-Host
+          $fixture = "$PWD/nfe-transporte.xml"
+          New-Item -ItemType Directory -Force captura/comparacao | Out-Null
+          $executaveis = @{ net8 = 'baseline-portatil/PradoNFe.exe'; net10 = 'publish/PradoNFe.exe' }
+          foreach ($versaoRuntime in 'net8', 'net10') {
+            foreach ($modo in 'completo', 'previa') {
+              $out = "$PWD/captura/comparacao/$versaoRuntime-$modo.pdf"
+              $argumentos = @('--danfe-teste', $fixture, $out)
+              if ($modo -eq 'previa') { $argumentos += '--previa-interna' }
+              $p = Start-Process $executaveis[$versaoRuntime] -ArgumentList $argumentos -PassThru
+              if (-not $p.WaitForExit(45000)) { Stop-Process -Id $p.Id -Force; throw 'Geração de PDF excedeu 45 s' }
+              if ($p.ExitCode -ne 0 -or -not (Test-Path $out)) { throw "Falha em $versaoRuntime/$modo (exit $($p.ExitCode))" }
+            }
+          }
+          python -m pip install --disable-pip-version-check pypdf==6.4.1 pypdfium2==4.30.1 Pillow==11.3.0 zxing-cpp==2.3.0
+          if ($LASTEXITCODE -ne 0) { throw 'Dependências apenas do teste de PDF indisponíveis' }
+          python tests/comparar_pdf_net10.py captura/comparacao $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'DANFE mudou em relação ao .NET 8' }
       - name: Guardar prints no branch ci-captura
         if: github.ref == 'refs/heads/main'
         shell: bash
