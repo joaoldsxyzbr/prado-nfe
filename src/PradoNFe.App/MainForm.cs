@@ -347,7 +347,9 @@ public sealed class MainForm : Form
     public (string Pasta, string Cnpj)? Demo { get; init; }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool DemoEscuro { get; init; }
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal string? SaidaTesteResponsividade { get; init; }
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal string? SaidaTesteConsulta { get; init; }
 
     async Task Iniciar()
