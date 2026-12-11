@@ -221,6 +221,48 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependências apenas do teste de PDF indisponíveis' }
           python tests/comparar_pdf_net10.py captura/comparacao $fixture
           if ($LASTEXITCODE -ne 0) { throw 'DANFE mudou em relação ao .NET 8' }
+      - name: Comparar cabeçalho WinForms dos dois executáveis
+        if: github.ref == 'refs/heads/trabalho/prado-net10'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class CapturaCliente {
+            [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
+            [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref Point pt);
+          }
+          "@
+          $executaveis = @{ net8 = 'baseline-portatil/PradoNFe.exe'; net10 = 'publish/PradoNFe.exe' }
+          foreach ($versaoRuntime in 'net8', 'net10') {
+            $p = Start-Process $executaveis[$versaoRuntime] -ArgumentList '--demo', "$PWD/demo", '12345678000195', 'claro' -PassThru
+            try {
+              $handle = [IntPtr]::Zero
+              for ($c = 0; $c -lt 30 -and $handle -eq [IntPtr]::Zero -and -not $p.HasExited; $c++) {
+                Start-Sleep -Milliseconds 500
+                $p.Refresh()
+                $handle = $p.MainWindowHandle
+              }
+              if ($handle -eq [IntPtr]::Zero) { throw "Não abriu a janela $versaoRuntime" }
+              Start-Sleep -Seconds 3
+              $rect = New-Object CapturaCliente+Rect
+              $origem = New-Object CapturaCliente+Point
+              if (-not [CapturaCliente]::GetClientRect($handle, [ref]$rect) -or -not [CapturaCliente]::ClientToScreen($handle, [ref]$origem)) { throw 'Sem coordenadas do cabeçalho' }
+              $imagem = New-Object System.Drawing.Bitmap ($rect.R - $rect.L), 88
+              $g = [System.Drawing.Graphics]::FromImage($imagem)
+              try {
+                $g.CopyFromScreen($origem.X, $origem.Y, 0, 0, $imagem.Size)
+                $imagem.Save("$PWD/captura/comparacao/cabecalho-$versaoRuntime.png")
+              } finally { $g.Dispose(); $imagem.Dispose() }
+            } finally {
+              if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
+            }
+          }
+          python -c "from PIL import Image, ImageChops; a,b=[Image.open('captura/comparacao/cabecalho-'+x+'.png').convert('RGB') for x in ('net8','net10')]; assert a.size == b.size and ImageChops.difference(a,b).getbbox() is None, 'Cabeçalho da interface divergiu'; print('Cabeçalho do app: pixel a pixel equivalente')"
+          if ($LASTEXITCODE -ne 0) { throw 'Cabeçalho WinForms divergiu do baseline' }
       - name: Guardar prints no branch ci-captura
         if: github.ref == 'refs/heads/main'
         shell: bash
