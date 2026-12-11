@@ -601,7 +601,7 @@ public sealed class MainForm : Form
         var chaves = Chaves.Extrair(txChave.Text);
         if (chaves.Count == 0)
         {
-            ChaveStatus("Cole pelo menos uma chave válida de 44 dígitos.", Tema.Erro);
+            ChaveStatus("Cole pelo menos uma chave válida de 44 caracteres.", Tema.Erro);
             return;
         }
         if (chaves.Count > 250)
@@ -657,6 +657,11 @@ public sealed class MainForm : Form
                             it.Estado = EstadoItemLote.JaTinha;
                             it.Caminho = caminho;
                             it.Mensagem = "XML já estava na pasta";
+                        }
+                        else if (Chaves.EhAlfanumerica(it.Chave))
+                        {
+                            it.Estado = EstadoItemLote.Ignorado;
+                            it.Mensagem = "Chave alfanumérica: XML local não encontrado";
                         }
                         else if (Chaves.EhCTe(it.Chave))
                         {
@@ -839,6 +844,11 @@ public sealed class MainForm : Form
         if (chave is null)
         {
             MessageBox.Show(this, "Cole uma chave válida ou selecione uma única nota no resultado da consulta.", Text);
+            return;
+        }
+        if (Chaves.EhAlfanumerica(chave))
+        {
+            MessageBox.Show(this, "Nesta versão, chaves alfanuméricas só podem ser consultadas em arquivos locais.", Text);
             return;
         }
         using var f = new PortalForm(_cert.Thumbprint, new Armazenamento(_cfg.Pasta!), Empresas, chave);
