@@ -119,16 +119,31 @@ public sealed class MainForm : Form
         botoesCab.Controls.AddRange(new Control[] { btNavegarTela, btTema, btConfig });
         cab.Controls.Add(empresa);
         cab.Controls.Add(botoesCab);
-        void AjustarAlturaCabecalho()
+        var ajustandoCabecalho = false;
+        void AjustarCabecalho()
         {
-            // A área fixa de 88 px pode cortar a terceira linha quando a fonte cresce.
-            var conteudo = Math.Max(empresa.PreferredSize.Height, botoesCab.PreferredSize.Height);
-            var altura = Math.Max(alturaMinimaCabecalho, conteudo + cab.Padding.Vertical);
-            if (cab.Height != altura) cab.Height = altura;
+            if (ajustandoCabecalho) return;
+            ajustandoCabecalho = true;
+            try
+            {
+                var larguraTexto = cab.ClientSize.Width - cab.Padding.Horizontal - botoesCab.PreferredSize.Width - 8;
+                foreach (Control rotulo in empresa.Controls)
+                {
+                    var limite = new Size(Math.Max(1, larguraTexto - rotulo.Margin.Horizontal), 0);
+                    if (rotulo.MaximumSize != limite) rotulo.MaximumSize = limite;
+                }
+
+                // A área fixa de 88 px pode cortar a terceira linha quando a fonte cresce.
+                var conteudo = Math.Max(empresa.PreferredSize.Height, botoesCab.PreferredSize.Height);
+                var altura = Math.Max(alturaMinimaCabecalho, conteudo + cab.Padding.Vertical);
+                if (cab.Height != altura) cab.Height = altura;
+            }
+            finally { ajustandoCabecalho = false; }
         }
-        empresa.Layout += (_, _) => AjustarAlturaCabecalho();
-        botoesCab.Layout += (_, _) => AjustarAlturaCabecalho();
-        AjustarAlturaCabecalho();
+        cab.Layout += (_, _) => AjustarCabecalho();
+        empresa.Layout += (_, _) => AjustarCabecalho();
+        botoesCab.Layout += (_, _) => AjustarCabecalho();
+        AjustarCabecalho();
 
         // Bloco da chave (destaque)
         var blocoChave = new Panel { Dock = DockStyle.Top, Height = 148, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
@@ -411,9 +426,11 @@ public sealed class MainForm : Form
                             rotulos[i].Font = new Font(i == 0 ? "Segoe UI Semibold" : "Segoe UI", pontos[i] * escala);
                         await Task.Yield();
                         var pasta = VisivelPorInteiro(lbPasta);
+                        var inicioBotoes = btNavegarTela.RectangleToScreen(btNavegarTela.ClientRectangle).Left;
+                        var semSobreposicao = rotulos.All(r => r.RectangleToScreen(r.ClientRectangle).Right <= inicioBotoes);
                         var dentro = lbPasta.RectangleToScreen(lbPasta.ClientRectangle);
                         var limite = lbPasta.Parent!.RectangleToScreen(lbPasta.Parent.ClientRectangle);
-                        pastaConsulta.Add($"{largura}x{altura} texto {escala:0.##}x: cabeçalho={rotulos.All(VisivelPorInteiro)} comandos={comandos.All(VisivelPorInteiro)} link={pasta} linkY={dentro.Bottom} areaY={limite.Bottom} dpi={DeviceDpi}");
+                        pastaConsulta.Add($"{largura}x{altura} texto {escala:0.##}x: cabeçalho={rotulos.All(VisivelPorInteiro)} comandos={comandos.All(VisivelPorInteiro)} link={pasta} semSobreposicao={semSobreposicao} linkY={dentro.Bottom} areaY={limite.Bottom} dpi={DeviceDpi}");
                         if (DemoEscuro && escala > 1f)
                         {
                             try

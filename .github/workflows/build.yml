@@ -140,7 +140,7 @@ jobs:
           if (@($visibilidade).Count -ne 3) { throw 'Esperava três medições de cabeçalho' }
           foreach ($medicao in $visibilidade) {
             Write-Host $medicao
-            if ($medicao -notmatch 'cabeçalho=True comandos=True link=True') { throw "Controle cortado: $medicao" }
+            if ($medicao -notmatch 'cabeçalho=True comandos=True link=True semSobreposicao=True') { throw "Controle cortado: $medicao" }
           }
       - name: Publicar release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.versao != ''
