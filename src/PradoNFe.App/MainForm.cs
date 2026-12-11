@@ -377,61 +377,53 @@ public sealed class MainForm : Form
             {
                 try
                 {
-                var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
-                var chaves = new[] {
-                    "35261211222333000181550010000012341000012349",
-                    "35261211222333000181550010000012351000012354",
-                };
-                txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
-                await BaixarChave();
-                var resumoConsulta = lbChaveStatus.Text;
-                gridConsulta.ClearSelection();
-                gridConsulta.Rows[1].Selected = true;
-                var chavePortal = ChavePortalDaConsulta() == chaves[1];
-                var pastaConsulta = new List<string>();
-                foreach (var (largura, altura, escala) in new[] { (930, 600, 1f), (930, 600, 1.25f), (900, 560, 1.5f) })
-                {
-                    Size = new Size(largura, altura);
+                    var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
+                    var chaves = new[] {
+                        "35261211222333000181550010000012341000012349",
+                        "35261211222333000181550010000012351000012354",
+                    };
+                    txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
+                    await BaixarChave();
+                    var resumoConsulta = lbChaveStatus.Text;
+                    gridConsulta.ClearSelection();
+                    gridConsulta.Rows[1].Selected = true;
+                    var chavePortal = ChavePortalDaConsulta() == chaves[1];
+                    var pastaConsulta = new List<string>();
                     var rotulos = new[] { lbEmpresa, lbCnpj, lbPasta };
-                    var fontesOriginais = rotulos.Select(c => c.Font).ToArray();
-                    var fontes = fontesOriginais.Select(f => new Font(f.FontFamily, f.Size * escala, f.Style, f.Unit)).ToArray();
-                    try
+                    var pontos = rotulos.Select(c => c.Font.SizeInPoints).ToArray();
+                    var comandos = new Control[] { txChave, btChave, btPortal, btNavegarTela, btTema, btConfig, btDanfeConsulta, btPastaConsulta, btXmlConsulta, btPdfConsulta };
+                    foreach (var (largura, altura, escala) in new[] { (930, 600, 1f), (930, 600, 1.25f), (900, 560, 1.5f) })
                     {
-                        for (var i = 0; i < rotulos.Length; i++) rotulos[i].Font = fontes[i];
+                        Size = new Size(largura, altura);
+                        // Fontes usadas pelos controles até o fechamento imediato desta instância de teste.
+                        for (var i = 0; i < rotulos.Length; i++)
+                            rotulos[i].Font = new Font(i == 0 ? "Segoe UI Semibold" : "Segoe UI", pontos[i] * escala);
                         await Task.Yield();
-                        var comandos = new Control[] { txChave, btChave, btPortal, btNavegarTela, btTema, btConfig, btDanfeConsulta, btPastaConsulta, btXmlConsulta, btPdfConsulta };
                         var pasta = VisivelPorInteiro(lbPasta);
                         var dentro = lbPasta.RectangleToScreen(lbPasta.ClientRectangle);
                         var limite = lbPasta.Parent!.RectangleToScreen(lbPasta.Parent.ClientRectangle);
                         pastaConsulta.Add($"{largura}x{altura} texto {escala:0.##}x: cabeçalho={rotulos.All(VisivelPorInteiro)} comandos={comandos.All(VisivelPorInteiro)} link={pasta} linkY={dentro.Bottom} areaY={limite.Bottom} dpi={DeviceDpi}");
-                        if (DemoEscuro && escala == 1.25f)
+                        if (DemoEscuro && escala > 1f)
                         {
                             try
                             {
                                 using var imagem = new Bitmap(Width, Height);
                                 DrawToBitmap(imagem, new Rectangle(Point.Empty, Size));
-                                imagem.Save(Path.ChangeExtension(saidaConsulta, ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                                imagem.Save(Path.ChangeExtension(saidaConsulta, $"{escala * 100:0}.png"), System.Drawing.Imaging.ImageFormat.Png);
                             }
                             catch (Exception ex) { pastaConsulta.Add($"Renderização do teste: {ex}"); }
                         }
                     }
-                    finally
-                    {
-                        for (var i = 0; i < rotulos.Length; i++) rotulos[i].Font = fontesOriginais[i];
-                        foreach (var fonte in fontes) fonte.Dispose();
-                    }
-                }
-
-                var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
-                    && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
-                await NavegarParaNotas(true);
-                var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 2;
-                await NavegarParaNotas(false);
-                var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
-                if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
-                var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
-                    bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\n{string.Join(Environment.NewLine, pastaConsulta)}");
+                    var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
+                        && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
+                    await NavegarParaNotas(true);
+                    var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 2;
+                    await NavegarParaNotas(false);
+                    var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
+                    if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
+                    var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
+                        bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
+                    File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\n{string.Join(Environment.NewLine, pastaConsulta)}");
                 }
                 catch (Exception ex) { File.WriteAllText(saidaConsulta, ex.ToString()); }
                 Close();
