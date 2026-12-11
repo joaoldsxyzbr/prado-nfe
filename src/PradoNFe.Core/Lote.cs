@@ -18,6 +18,8 @@ public static class Chaves
 {
     // NT Conjunta DFe 2025.001: as letras pertencem somente ao corpo do CNPJ.
     const string Estrutura = "[0-9]{6}[0-9A-Z]{12}[0-9]{26}";
+    static readonly Regex PrefixoIdFiscal = new(@"(?<![0-9A-Z])(?:NFe|CTe)(?=[0-9])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex Isolada = new(@"(?<![0-9A-Z])" + Estrutura + @"(?![0-9A-Z])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex Formatada = new(@"(?<![0-9A-Z])(?:[0-9][ .]*){6}(?:[0-9A-Z][ .]*){12}(?:[0-9][ .]*){25}[0-9](?![0-9A-Z])",
@@ -27,8 +29,9 @@ public static class Chaves
     public static List<string> Extrair(string texto)
     {
         var chaves = new List<string>();
-        foreach (var bloco in Regex.Split(texto ?? "", @"[\r\n,;\t|/]+"))
+        foreach (var trecho in Regex.Split(texto ?? "", @"[\r\n,;\t|/]+"))
         {
+            var bloco = PrefixoIdFiscal.Replace(trecho, " ");
             var compacta = string.Concat(bloco.Where(c => c is not (' ' or '.')));
             // Mantém suporte legado a várias chaves numéricas coladas sem separador.
             if (compacta.Length >= 44 && compacta.Length % 44 == 0 && compacta.All(char.IsAsciiDigit))
