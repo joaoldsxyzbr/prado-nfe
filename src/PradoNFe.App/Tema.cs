@@ -21,11 +21,11 @@ static class Tema
         LinhaAlternada: Color.FromArgb(250, 251, 252), Selecao: Color.FromArgb(220, 235, 252));
 
     static readonly Paleta Noite = new(
-        Fundo: Color.FromArgb(21, 21, 21), FundoBarra: Color.FromArgb(30, 30, 30), Campo: Color.FromArgb(36, 36, 36),
-        Primaria: Color.FromArgb(195, 195, 195), PrimariaHover: Color.FromArgb(218, 218, 218), Borda: Color.FromArgb(64, 64, 64),
-        Texto: Color.FromArgb(241, 241, 241), TextoSuave: Color.FromArgb(195, 195, 195),
-        Erro: Color.FromArgb(255, 119, 119), Sucesso: Color.FromArgb(127, 207, 162), Alerta: Color.FromArgb(241, 193, 105),
-        LinhaAlternada: Color.FromArgb(26, 26, 26), Selecao: Color.FromArgb(52, 52, 52));
+        Fundo: Color.FromArgb(30, 31, 34), FundoBarra: Color.FromArgb(39, 40, 44), Campo: Color.FromArgb(45, 47, 51),
+        Primaria: Color.FromArgb(56, 132, 255), PrimariaHover: Color.FromArgb(86, 152, 255), Borda: Color.FromArgb(62, 64, 70),
+        Texto: Color.FromArgb(230, 232, 235), TextoSuave: Color.FromArgb(155, 160, 168),
+        Erro: Color.FromArgb(255, 107, 107), Sucesso: Color.FromArgb(82, 196, 130), Alerta: Color.FromArgb(240, 180, 70),
+        LinhaAlternada: Color.FromArgb(34, 35, 38), Selecao: Color.FromArgb(40, 70, 110));
 
     static Paleta P => Escuro ? Noite : Claro;
 
@@ -134,7 +134,7 @@ static class Tema
         switch (b.Tag as string)
         {
             case PapelPrimario:
-                b.BackColor = Primaria; b.ForeColor = Escuro ? Fundo : Color.White;
+                b.BackColor = Primaria; b.ForeColor = Color.White;
                 b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = P.PrimariaHover;
                 break;
             case PapelSegOn:
