@@ -37,7 +37,15 @@ jobs:
       - name: Testes
         run: dotnet test tests/PradoNFe.Tests -c Release
       - name: Medir busca local em 4000 XMLs
-        run: dotnet test tests/PradoNFe.Tests -c Release --no-build --filter BuscaLocalBenchmark --logger "console;verbosity=detailed"
+        shell: pwsh
+        run: |
+          dotnet test tests/PradoNFe.Tests -c Release --no-build --filter BuscaLocalBenchmark --logger "console;verbosity=detailed" | Tee-Object -FilePath benchmark.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Benchmark falhou' }
+          Get-Content benchmark.txt | Select-String '4000 XMLs;' | ForEach-Object { $_.Line } | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-busca-4000-xmls
+          path: benchmark.txt
       - name: Gerar .exe portátil
         run: dotnet publish src/PradoNFe.App -c Release -o publish
       - name: Conferir DANFE e tirar print da tela (modo demonstração)
