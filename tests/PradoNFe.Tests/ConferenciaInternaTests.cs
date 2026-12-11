@@ -35,7 +35,7 @@ public class ConferenciaInternaTests
         var tela = ConferenciaInterna.Ler(Exemplo("nfe-verduras.xml"), Verduras.Padrao());
         Assert.Equal(4, tela.Itens.Count);
         Assert.Equal("01", tela.Itens[0].Codigo);
-        Assert.Equal("10001", tela.Itens[0].CodigoInterno);
+        Assert.Equal("104111", tela.Itens[1].CodigoInterno);
         Assert.Null(tela.Itens[^1].CodigoInterno);
     }
 

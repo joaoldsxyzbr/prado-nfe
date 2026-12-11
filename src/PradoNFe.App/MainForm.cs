@@ -2,6 +2,8 @@ using System.Diagnostics;
 using PradoNFe.Core;
 using PradoNFe.Sefaz;
 
+using System.Xml.Linq;
+
 namespace PradoNFe.App;
 
 public sealed class MainForm : Form
@@ -35,7 +37,7 @@ public sealed class MainForm : Form
     };
     readonly Button btChave = Tema.BotaoPrimario("Consultar");
     readonly FlowLayoutPanel pnResultado = new() { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0), Visible = false, Tag = Tema.PapelBarra };
-    readonly Button btResDanfe = Tema.BotaoSecundario("Abrir DANFE");
+    readonly Button btResDanfe = Tema.BotaoSecundario("Ver nota");
     readonly Button btResPasta = Tema.BotaoSecundario("Abrir pasta");
     readonly Button btResXml = Tema.BotaoSecundario("Salvar XML como...");
     readonly Button btResPdf = Tema.BotaoSecundario("Salvar PDF como...");
@@ -52,7 +54,7 @@ public sealed class MainForm : Form
     };
     Control? blocoDeChaves, barraDeBusca, barraDeFiltros;
     bool vendoNotas, notasCarregadas, consultaTemResultados;
-    readonly Button btDanfeConsulta = Tema.BotaoSecundario("Abrir DANFE");
+    readonly Button btDanfeConsulta = Tema.BotaoSecundario("Ver nota");
     readonly Button btXmlConsulta = Tema.BotaoSecundario("Salvar XML");
     readonly Button btPastaConsulta = Tema.BotaoSecundario("Abrir pasta");
     readonly Button btPdfConsulta = Tema.BotaoSecundario("Salvar PDF como...");
@@ -77,7 +79,7 @@ public sealed class MainForm : Form
     readonly Label lbVazio = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Tag = Tema.PapelSuave, Font = Tema.FonteGrande };
 
     // Ações e rodapé
-    readonly Button btDanfe = Tema.BotaoPrimario("Ver DANFE");
+    readonly Button btDanfe = Tema.BotaoPrimario("Ver nota");
     readonly Button btXml = Tema.BotaoSecundario("Abrir pasta");
     readonly Button btSalvarXml = Tema.BotaoSecundario("Salvar XML como...");
     readonly Button btCopiar = Tema.BotaoSecundario("Copiar chave");
@@ -241,7 +243,7 @@ public sealed class MainForm : Form
         btResPdf.Click += async (_, _) => { if (_ultimoXml is not null) await SalvarPdf(_ultimoXml); };
         lbPasta.LinkClicked += (_, _) => { if (Directory.Exists(_cfg.Pasta)) Process.Start("explorer.exe", $"\"{_cfg.Pasta}\""); };
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Ver DANFE", null, async (_, _) => await VerDanfe());
+        menu.Items.Add("Ver nota / DACTE", null, async (_, _) => await VerDanfe());
         menu.Items.Add("Copiar chave", null, (_, _) => btCopiar.PerformClick());
         menu.Items.Add("Salvar XML como...", null, (_, _) => SalvarXmls(Selecionadas()));
         menu.Items.Add("Abrir pasta do XML", null, (_, _) => btXml.PerformClick());
@@ -379,6 +381,21 @@ public sealed class MainForm : Form
                 var chavePortal = ChavePortalDaConsulta() == chaves[1];
                 var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
                     && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
+                var conferiu = false;
+                if (XmlsSelecionadosConsulta().SingleOrDefault() is { } escolhida)
+                {
+                    using var tocarNaJanela = new System.Windows.Forms.Timer { Interval = 350 };
+                    tocarNaJanela.Tick += (_, _) =>
+                    {
+                        if (Application.OpenForms.OfType<ConferenciaInternaForm>().FirstOrDefault() is not { } aberta) return;
+                        tocarNaJanela.Stop();
+                        conferiu = aberta.ConferirEAcionarDanfe(chaves[1], Path.ChangeExtension(saidaConsulta, ".conferencia.png"));
+                    };
+                    tocarNaJanela.Start();
+                    await AbrirDanfe(escolhida.Caminho);
+                }
+                var pdfCompleto = new FileInfo(Path.ChangeExtension(saidaConsulta, ".danfe.pdf"));
+                var fluxoConferencia = conferiu && pdfCompleto.Exists && pdfCompleto.Length > 5000;
                 await NavegarParaNotas(true);
                 var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 2;
                 await NavegarParaNotas(false);
@@ -386,7 +403,7 @@ public sealed class MainForm : Form
                 if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
                 var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
                     bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}");
+                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\nConferência interna abre e aciona PDF completo: {fluxoConferencia}");
                 Close();
                 return;
             }
@@ -824,7 +841,7 @@ public sealed class MainForm : Form
             .Count(r => r.Tag is LinhaConsulta { Arquivo: not null });
         btDanfeConsulta.Enabled = btXmlConsulta.Enabled = btPdfConsulta.Enabled = quantidade > 0;
         btPastaConsulta.Enabled = quantidade == 1;
-        btDanfeConsulta.Text = quantidade > 1 ? "Gerar PDFs" : "Abrir DANFE";
+        btDanfeConsulta.Text = quantidade > 1 ? "Gerar PDFs" : "Ver nota";
         btPdfConsulta.Text = quantidade > 1 ? "Salvar PDFs em lote" : "Salvar PDF como...";
     }
 
@@ -1005,7 +1022,7 @@ public sealed class MainForm : Form
         }
         btDanfe.Enabled = l?.Situacao == "XML completo";
         btXml.Enabled = btCopiar.Enabled = l is not null;
-        btDanfe.Text = l?.Tipo == "CTe" ? "Ver DACTE" : "Ver DANFE";
+        btDanfe.Text = l?.Tipo == "CTe" ? "Ver DACTE" : "Ver nota";
         btCopiar.Text = "Copiar chave";
         btSalvarXml.Text = "Salvar XML como...";
         btSalvarXml.Enabled = l is not null;
@@ -1056,13 +1073,40 @@ public sealed class MainForm : Form
         return t.Length > 40 ? t[..40] : t;
     }
 
-    Task AbrirDanfe(string caminhoXml) => DurantePdf(async () =>
+    async Task AbrirDanfe(string caminhoXml)
+    {
+        ConferenciaInterna? dados = null;
+        var cte = false;
+        await DurantePdf(async () =>
+        {
+            var verduras = _verduras;
+            (dados, cte) = await Task.Run(() =>
+            {
+                var xml = XDocument.Load(caminhoXml);
+                if (InfoXml.Ler(xml).Tipo == TipoDoc.CTe) return ((ConferenciaInterna?)null, true);
+                return (ConferenciaInterna.Ler(xml, verduras), false);
+            });
+        });
+        if (IsDisposed || Disposing) return;
+        if (dados is not null)
+        {
+            using var tela = new ConferenciaInternaForm(dados);
+            if (tela.ShowDialog(this) != DialogResult.Yes) return;
+        }
+        else if (!cte) return;
+        await AbrirPdfCompleto(caminhoXml);
+    }
+
+    Task AbrirPdfCompleto(string caminhoXml) => DurantePdf(async () =>
     {
         Status("Gerando PDF...");
         var pdf = await GerarPdfParaArquivo(caminhoXml, null, _verduras);
         if (IsDisposed || Disposing) return;
-        Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
-        Status("PDF aberto no leitor padrão.", Tema.Sucesso);
+        if (Demo is not null && SaidaTesteConsulta is { } teste)
+            File.Copy(pdf, Path.ChangeExtension(teste, ".danfe.pdf"), overwrite: true);
+        else
+            Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
+        Status("PDF completo gerado.", Tema.Sucesso);
     });
 
     // ---------------- Status ----------------
@@ -1113,7 +1157,7 @@ public sealed class MainForm : Form
         _ultimoXml = caminhoXml;
         lbCaminho.Text = caminhoXml;
         lbCaminho.Visible = true;
-        btResDanfe.Text = caminhoXml.Contains($"{Path.DirectorySeparatorChar}CTe{Path.DirectorySeparatorChar}") ? "Abrir DACTE" : "Abrir DANFE";
+        btResDanfe.Text = caminhoXml.Contains($"{Path.DirectorySeparatorChar}CTe{Path.DirectorySeparatorChar}") ? "Abrir DACTE" : "Ver nota";
         pnResultado.Visible = true;
         if (blocoDeChaves is not null) blocoDeChaves.Height = LogicalToDeviceUnits(216);
         btResDanfe.Focus();

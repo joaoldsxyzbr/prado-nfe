@@ -78,6 +78,7 @@ jobs:
           $dirConsulta = "$PWD/demo-chaves/$cnpj/NFe/2026-12"
           New-Item -ItemType Directory -Force $dirConsulta | Out-Null
           $fixture = Get-Content tests/fixtures/nfe-exemplo.xml -Raw
+          $fixture = $fixture.Replace('<transp><modFrete>9</modFrete></transp>', '<transp><modFrete>0</modFrete><transporta><CNPJ>11222333000181</CNPJ><xNome>TRANSPORTADORA TESTE</xNome></transporta><vol><qVol>2</qVol><esp>CAIXAS</esp></vol></transp>')
           foreach ($chave in @('35261211222333000181550010000012341000012349', '35261211222333000181550010000012351000012354')) {
             $fixture.Replace('35261211222333000181550010000012341000012345', $chave) |
               Set-Content -Encoding utf8 "$dirConsulta/$chave.xml"
@@ -92,6 +93,7 @@ jobs:
           if ($resConsulta -notmatch 'Notas separadas e volta: True') { throw 'Não consegui alternar entre a busca por chave e as notas salvas' }
           if ($resConsulta -notmatch 'Ações de XML visíveis por inteiro: True') { throw 'Os botões de ação do XML ficaram cortados' }
           if ($resConsulta -notmatch 'Portal usa a segunda chave selecionada: True') { throw 'O Portal não recebeu a chave da linha selecionada' }
+          if ($resConsulta -notmatch 'Conferência interna abre e aciona PDF completo: True') { throw 'A conferência interna não abriu ou não gerou o PDF completo' }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($modo in 'claro', 'escuro') {
             $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru
