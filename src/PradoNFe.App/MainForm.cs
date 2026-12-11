@@ -368,7 +368,7 @@ public sealed class MainForm : Form
             {
                 var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
                 var chaves = new[] {
-                    "35261211222333000181550010000012341000012349",
+                    "35261212ABC34501DE35550010000012341000012340",
                     "35261211222333000181550010000012351000012354",
                 };
                 txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
