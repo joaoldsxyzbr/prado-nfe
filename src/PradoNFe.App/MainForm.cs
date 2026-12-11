@@ -347,6 +347,15 @@ public sealed class MainForm : Form
     internal string? SaidaTesteResponsividade { get; init; }
     internal string? SaidaTesteConsulta { get; init; }
 
+    static bool VisivelPorInteiro(Control controle)
+    {
+        if (!controle.Visible || controle.Width <= 0 || controle.Height <= 0) return false;
+        var retangulo = controle.RectangleToScreen(controle.ClientRectangle);
+        for (var pai = controle.Parent; pai is not null; pai = pai.Parent)
+            if (!pai.RectangleToScreen(pai.ClientRectangle).Contains(retangulo)) return false;
+        return true;
+    }
+
     async Task Iniciar()
     {
         if (Demo is { } d)
@@ -377,6 +386,39 @@ public sealed class MainForm : Form
                 gridConsulta.ClearSelection();
                 gridConsulta.Rows[1].Selected = true;
                 var chavePortal = ChavePortalDaConsulta() == chaves[1];
+                var pastaConsulta = new List<string>();
+                foreach (var (largura, altura, escala) in new[] { (930, 600, 1f), (930, 600, 1.25f), (900, 560, 1.5f) })
+                {
+                    Size = new Size(largura, altura);
+                    var rotulos = new[] { lbEmpresa, lbCnpj, lbPasta };
+                    var fontesOriginais = rotulos.Select(c => c.Font).ToArray();
+                    var fontes = fontesOriginais.Select(f => new Font(f.FontFamily, f.Size * escala, f.Style, f.Unit)).ToArray();
+                    try
+                    {
+                        for (var i = 0; i < rotulos.Length; i++) rotulos[i].Font = fontes[i];
+                        await Task.Yield();
+                        var comandos = new Control[] { txChave, btChave, btPortal, btNavegarTela, btTema, btConfig, btDanfeConsulta, btPastaConsulta, btXmlConsulta, btPdfConsulta };
+                        var pasta = VisivelPorInteiro(lbPasta);
+                        var dentro = lbPasta.RectangleToScreen(lbPasta.ClientRectangle);
+                        var limite = lbPasta.Parent!.RectangleToScreen(lbPasta.Parent.ClientRectangle);
+                        pastaConsulta.Add($"{largura}x{altura} texto {escala:0.##}x: cabeçalho={rotulos.All(VisivelPorInteiro)} comandos={comandos.All(VisivelPorInteiro)} link={pasta} linkY={dentro.Bottom} areaY={limite.Bottom} dpi={DeviceDpi}");
+                        if (DemoEscuro && escala == 1.25f)
+                        {
+                            BringToFront();
+                            Refresh();
+                            using var imagem = new Bitmap(Width, Height);
+                            using var grafico = Graphics.FromImage(imagem);
+                            grafico.CopyFromScreen(Location, Point.Empty, Size);
+                            imagem.Save(Path.ChangeExtension(saidaConsulta, ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
+                    finally
+                    {
+                        for (var i = 0; i < rotulos.Length; i++) rotulos[i].Font = fontesOriginais[i];
+                        foreach (var fonte in fontes) fonte.Dispose();
+                    }
+                }
+
                 var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
                     && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
                 await NavegarParaNotas(true);
@@ -386,7 +428,7 @@ public sealed class MainForm : Form
                 if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
                 var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
                     bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}");
+                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\n{string.Join(Environment.NewLine, pastaConsulta)}");
                 Close();
                 return;
             }
