@@ -27,7 +27,12 @@ public sealed class MainForm : Form
     readonly Button btTema = Tema.BotaoSecundario("Modo escuro");
 
     // Chave
-    readonly TextBox txChave = new() { Font = Tema.FonteGrande, Width = 470, PlaceholderText = "Cole aqui a chave de acesso (44 dígitos)", BorderStyle = BorderStyle.FixedSingle };
+    readonly TextBox txChave = new()
+    {
+        Font = Tema.Fonte, Width = 480, Height = 57, Multiline = true, AcceptsReturn = true,
+        ScrollBars = ScrollBars.Vertical, MaxLength = 64000,
+        PlaceholderText = "Cole uma ou várias chaves (uma por linha)", BorderStyle = BorderStyle.FixedSingle
+    };
     readonly Button btChave = Tema.BotaoPrimario("Consultar");
     readonly FlowLayoutPanel pnResultado = new() { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0), Visible = false, Tag = Tema.PapelBarra };
     readonly Button btResDanfe = Tema.BotaoSecundario("Abrir DANFE");
@@ -37,7 +42,16 @@ public sealed class MainForm : Form
     string? _ultimoXml;
     readonly Label lbCaminho = new() { AutoSize = false, AutoEllipsis = true, Width = 900, Height = 22, Tag = Tema.PapelSuave, Margin = new Padding(0, 0, 0, 4), Visible = false };
     readonly LinkLabel lbPasta = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 2, 0, 0) };
-    readonly Button btLote = Tema.BotaoSecundario("Várias chaves");
+    readonly DataGridView gridConsulta = new();
+    readonly Panel painelConsulta = new() { Dock = DockStyle.Fill, Visible = false };
+    readonly Button btVoltarNotas = Tema.BotaoSecundario("Voltar às notas");
+    readonly Button btDanfeConsulta = Tema.BotaoSecundario("Abrir DANFE");
+    readonly Button btXmlConsulta = Tema.BotaoSecundario("Salvar XML");
+    readonly Button btPararConsulta = Tema.BotaoSecundario("Parar");
+    readonly Label lbConsultaResumo = Tema.Suave();
+    Panel? acoesDasNotas;
+    CancellationTokenSource? _cancelarConsulta;
+    sealed record LinhaConsulta(string Chave, string Estado, string? Arquivo);
     readonly Button btPortal = Tema.BotaoSecundario("Pelo portal");
     readonly Label lbChaveStatus = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 6, 0, 0) };
 
@@ -101,10 +115,9 @@ public sealed class MainForm : Form
         var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Tag = Tema.PapelBarra };
         var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
-        btChave.Height = txChave.PreferredHeight + 2;
-        btLote.Height = btPortal.Height = btChave.Height;
-        linhaChave.Controls.AddRange(new Control[] { txChave, btChave, btLote, btPortal });
-        fluxoChave.Controls.Add(Tema.Titulo("Baixar uma nota pela chave de acesso"));
+        btChave.Height = btPortal.Height = 36;
+        linhaChave.Controls.AddRange(new Control[] { txChave, btChave, btPortal });
+        fluxoChave.Controls.Add(Tema.Titulo("Consultar por chave"));
         fluxoChave.Controls.Add(linhaChave);
         fluxoChave.Controls.Add(lbChaveStatus);
         foreach (var b in new[] { btResDanfe, btResPasta, btResXml, btResPdf }) b.Height = 32;
@@ -141,9 +154,12 @@ public sealed class MainForm : Form
         var area = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 0, 20, 0) };
         area.Controls.Add(grid);
         area.Controls.Add(lbVazio);
+        MontarResultadosConsulta();
+        area.Controls.Add(painelConsulta);
 
         // Ações da nota selecionada
         var acoes = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(20, 10, 20, 8) };
+        acoesDasNotas = acoes;
         var fa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
         fa.Controls.AddRange(new Control[] { btDanfe, btSalvarXml, btXml, btCopiar, lbTotal });
         btDetalhes.Dock = DockStyle.Right;
@@ -175,16 +191,15 @@ public sealed class MainForm : Form
             AtualizarTextoTema();
             await AplicarConfiguracao();
         };
-        btBuscar.Click += async (_, _) => await Buscar(automatico: false);
+        btBuscar.Click += async (_, _) => { VoltarAsNotas(); await Buscar(automatico: false); };
         btChave.Click += async (_, _) => await BaixarChave();
-        txChave.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await BaixarChave(); } };
-        txChave.TextChanged += async (_, _) =>
+        txChave.KeyDown += async (_, e) =>
         {
-            // Colou uma chave completa? Já baixa sem precisar clicar.
-            if (Digitos(txChave.Text).Length == 44 && !_ocupado && txChave.Focused) await BaixarChave();
+            if (e.KeyCode != Keys.Enter || !e.Control) return;
+            e.SuppressKeyPress = true;
+            await BaixarChave();
         };
         cbEmpresa.SelectedIndexChanged += (_, _) => { if (!_atualizandoEmpresas) AplicarFiltro(); };
-        btLote.Click += async (_, _) => await AbrirLote();
         btPortal.Click += async (_, _) => await AbrirPortal();
         cbPeriodo.SelectedIndexChanged += (_, _) => AplicarFiltro();
         _timerFiltro.Tick += (_, _) => AplicarFiltro();
@@ -230,11 +245,11 @@ public sealed class MainForm : Form
             pnLog.Visible = !pnLog.Visible;
             btDetalhes.Text = pnLog.Visible ? "Esconder detalhes" : "Mostrar detalhes";
         };
-        KeyDown += async (_, e) =>
+        KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.F5) { e.SuppressKeyPress = true; _ = Buscar(automatico: false); }
             if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
-            if (e.Control && e.Shift && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; await AbrirLote(); }
+            if (e.Control && e.Shift && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
         };
     }
 
@@ -551,76 +566,194 @@ public sealed class MainForm : Form
     async Task BaixarChave()
     {
         if (_ocupado) return;
-        var chave = Digitos(txChave.Text);
-        if (chave.Length != 44) { ChaveStatus("A chave de acesso tem 44 números. Confira se copiou inteira.", Tema.Erro); return; }
-        if (!Chaves.Valida(chave)) { ChaveStatus("Essa chave tem algum número errado (o dígito verificador não confere).", Tema.Erro); return; }
-
-        // 1) Já temos? Abre na hora, sem consultar a SEFAZ.
-        if (_cfg.Pasta is { } pasta && Directory.Exists(pasta))
+        var chaves = Chaves.Extrair(txChave.Text);
+        if (chaves.Count == 0)
         {
-            var arm0 = new Armazenamento(pasta);
-            if (Empresas.Select(e => arm0.ProcurarCompleto(e.Cnpj, chave)).FirstOrDefault(c => c is not null) is { } local)
-            {
-                ChaveResultado("Essa nota já estava baixada.", local);
-                return;
-            }
-        }
-
-        if (Chaves.EhCTe(chave))
-        {
-            ChaveStatus("Essa chave é de CT-e. A SEFAZ não libera CT-e pela chave; ele chega pelo botão \"Buscar notas novas\". Para conferir agora, use \"Pelo portal...\".", Tema.Alerta);
+            ChaveStatus("Cole pelo menos uma chave válida de 44 dígitos.", Tema.Erro);
             return;
         }
-
-        var p = Preparar(silencioso: false);
-        if (p is null) return;
-        var (s, arm, empresas) = p.Value;
-
-        await Ocupado("Baixando a nota pela chave...", async prog =>
+        if (chaves.Count > 250)
         {
-            try
-            {
-                ChaveStatus("Consultando a SEFAZ...", Tema.TextoSuave);
-                // Mesmo fluxo do lote: tenta cada CNPJ cadastrado; se vier só o resumo, dá ciência e tenta de novo.
-                var item = new ItemLote { Chave = chave };
-                var lote = new LoteChaves(s, arm, empresas.Select(e => (e.Cnpj, e.Uf)).ToList(), TimeSpan.FromSeconds(4));
-                await ComLimite(() => { lote.Executar(new[] { item }, it => prog.Report($"Chave {chave}: {it.Mensagem}")).GetAwaiter().GetResult(); return true; });
+            ChaveStatus("Consulte no máximo 250 chaves por vez.", Tema.Alerta);
+            return;
+        }
+        var pasta = _cfg.Pasta;
+        var empresas = Empresas.Select(e => e.Cnpj).ToArray();
+        var itens = chaves.Select(c => new ItemLote { Chave = c }).ToList();
+        var posicoes = chaves.Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i);
+        MostrarResultadosConsulta(chaves);
 
-                switch (item.Estado)
-                {
-                    case EstadoItemLote.Baixado when item.Caminho is not null:
-                        ChaveResultado("XML baixado.", item.Caminho);
-                        txChave.Clear();
-                        break;
-                    case EstadoItemLote.CienciaRegistrada:
-                        ChaveStatus("Ciência registrada. A SEFAZ ainda não liberou o XML completo; ele chega em alguns minutos pela busca de notas novas.", Tema.Alerta);
-                        break;
-                    default:
-                        ChaveStatus(item.Mensagem + "  Se a nota não é contra seus CNPJs, tente \"Pelo portal...\".", Tema.Erro);
-                        break;
-                }
-            }
-            catch (Exception ex)
-            {
-                ChaveStatus($"Erro: {Explicar(ex)}", Tema.Erro);
-                prog.Report($"Chave {chave}: erro: {Explicar(ex)}");
-            }
-        });
-    }
+        void MostrarLinha(LinhaConsulta linha)
+        {
+            if (IsDisposed || Disposing || !posicoes.TryGetValue(linha.Chave, out var pos)) return;
+            var row = gridConsulta.Rows[pos];
+            row.Tag = linha;
+            row.Cells[1].Value = linha.Estado;
+            AtualizarAcoesConsulta();
+        }
+        static LinhaConsulta Resumo(ItemLote it) => new(it.Chave, it.Mensagem, it.Caminho);
 
-    async Task AbrirLote()
-    {
-        if (_ocupado) { Status("Espere a busca atual terminar.", Tema.Alerta); return; }
-        var p = Preparar(silencioso: false);
-        if (p is null) return;
-        var (s, arm, empresas) = p.Value;
-        _ocupado = true;
+        using var cancelar = new CancellationTokenSource();
+        _cancelarConsulta = cancelar;
+        btConfig.Enabled = btPortal.Enabled = btVoltarNotas.Enabled = false;
+        btPararConsulta.Enabled = true;
+        txChave.ReadOnly = true;
         try
         {
-            using var f = new LoteForm(s, arm, empresas, _verduras, Digitos(txChave.Text).Length == 44 ? txChave.Text : null);
-            f.ShowDialog(this);
+            await Ocupado("Consultando chaves...", async _ =>
+            {
+                try
+                {
+                    // Não requer certificado para achar arquivos que já existem.
+                    var locais = await Task.Run(() =>
+                    {
+                        if (!Directory.Exists(pasta)) return new Dictionary<string, string?>();
+                        var armazenamento = new Armazenamento(pasta!);
+                        var encontrados = new Dictionary<string, string?>();
+                        foreach (var chave in chaves)
+                        {
+                            if (cancelar.IsCancellationRequested) break;
+                            encontrados[chave] = empresas.Select(e => armazenamento.ProcurarCompleto(e, chave))
+                                .FirstOrDefault(c => c is not null);
+                        }
+                        return encontrados;
+                    });
+                    foreach (var it in itens)
+                    {
+                        if (locais.TryGetValue(it.Chave, out var caminho) && caminho is not null)
+                        {
+                            it.Estado = EstadoItemLote.JaTinha;
+                            it.Caminho = caminho;
+                            it.Mensagem = "XML já estava na pasta";
+                        }
+                        else if (Chaves.EhCTe(it.Chave))
+                        {
+                            it.Estado = EstadoItemLote.Ignorado;
+                            it.Mensagem = "CT-e: use Buscar notas novas ou o Portal";
+                        }
+                        MostrarLinha(Resumo(it));
+                    }
+                    var pendentes = itens.Where(it => it.Estado == EstadoItemLote.Aguardando).ToList();
+                    if (pendentes.Count > 0 && !cancelar.IsCancellationRequested)
+                    {
+                        if (Demo is not null)
+                        {
+                            foreach (var it in pendentes) it.Mensagem = "Não há XML de teste para esta chave";
+                        }
+                        else if (Preparar(silencioso: true) is { } p)
+                        {
+                            var (s, arm, filiais) = p;
+                            var lote = new LoteChaves(s, arm, filiais.Select(e => (e.Cnpj, e.Uf)).ToList());
+                            var prog = new Progress<LinhaConsulta>(MostrarLinha);
+                            await Task.Run(() => lote.Executar(pendentes,
+                                it => ((IProgress<LinhaConsulta>)prog).Report(Resumo(it)), cancelar.Token));
+                        }
+                        else
+                        {
+                            foreach (var it in pendentes) it.Mensagem = "Verifique o certificado e a pasta em Configurações";
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (cancelar.IsCancellationRequested) { }
+                catch (Exception ex)
+                {
+                    foreach (var it in itens.Where(it => it.Estado == EstadoItemLote.Aguardando))
+                        it.Mensagem = $"Consulta interrompida: {Explicar(ex)}";
+                    Log($"Consulta por chave: {Explicar(ex)}");
+                }
+
+                if (IsDisposed || Disposing) return;
+                foreach (var it in itens)
+                {
+                    if (cancelar.IsCancellationRequested && it.Estado == EstadoItemLote.Aguardando)
+                        it.Mensagem = "Parada antes desta chave";
+                    MostrarLinha(Resumo(it));
+                }
+                var total = itens.Count(it => it.Caminho is not null);
+                var resumo = $"{total} de {itens.Count} com XML";
+                ChaveStatus(resumo, total == itens.Count ? Tema.Sucesso : Tema.Alerta);
+                lbConsultaResumo.Text = resumo;
+                Status("Consulta por chave concluída.");
+            });
         }
-        finally { _ocupado = false; await RecarregarLista(); }
+        finally
+        {
+            _cancelarConsulta = null;
+            if (!IsDisposed && !Disposing)
+            {
+                btConfig.Enabled = btPortal.Enabled = btVoltarNotas.Enabled = true;
+                btPararConsulta.Enabled = false;
+                txChave.ReadOnly = false;
+                AtualizarAcoesConsulta();
+            }
+        }
+    }
+
+    void MontarResultadosConsulta()
+    {
+        gridConsulta.Dock = DockStyle.Fill;
+        gridConsulta.ReadOnly = true;
+        gridConsulta.AllowUserToAddRows = gridConsulta.AllowUserToDeleteRows = false;
+        gridConsulta.RowHeadersVisible = false;
+        gridConsulta.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        gridConsulta.MultiSelect = true;
+        gridConsulta.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        gridConsulta.EnableHeadersVisualStyles = false;
+        gridConsulta.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Chave", FillWeight = 47 });
+        gridConsulta.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Resultado", FillWeight = 53 });
+        gridConsulta.SelectionChanged += (_, _) => AtualizarAcoesConsulta();
+        gridConsulta.CellDoubleClick += async (_, e) =>
+        {
+            if (e.RowIndex >= 0 && gridConsulta.Rows[e.RowIndex].Tag is LinhaConsulta { Arquivo: { } arquivo })
+                await AbrirDanfe(arquivo);
+        };
+        var barra = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, WrapContents = false };
+        barra.Controls.AddRange(new Control[] { btVoltarNotas, btDanfeConsulta, btXmlConsulta, btPararConsulta, lbConsultaResumo });
+        painelConsulta.Controls.Add(gridConsulta);
+        painelConsulta.Controls.Add(barra);
+        btVoltarNotas.Click += (_, _) => VoltarAsNotas();
+        btPararConsulta.Click += (_, _) =>
+        {
+            _cancelarConsulta?.Cancel();
+            btPararConsulta.Enabled = false;
+            lbConsultaResumo.Text = "Parando após a operação atual…";
+        };
+        btDanfeConsulta.Click += async (_, _) =>
+        {
+            var sel = XmlsSelecionadosConsulta();
+            if (sel.Count == 1) await AbrirDanfe(sel[0].Caminho);
+            else if (sel.Count > 1) await GerarVarios(sel);
+        };
+        btXmlConsulta.Click += (_, _) => SalvarXmls(XmlsSelecionadosConsulta());
+    }
+
+    void MostrarResultadosConsulta(IReadOnlyList<string> chaves)
+    {
+        gridConsulta.Rows.Clear();
+        foreach (var c in chaves) gridConsulta.Rows.Add(c, "Aguardando");
+        lbConsultaResumo.Text = "Consultando…";
+        if (acoesDasNotas is not null) acoesDasNotas.Visible = false;
+        painelConsulta.Visible = true;
+        painelConsulta.BringToFront();
+        AtualizarAcoesConsulta();
+    }
+
+    void VoltarAsNotas()
+    {
+        if (_cancelarConsulta is not null) return;
+        painelConsulta.Visible = false;
+        if (acoesDasNotas is not null) acoesDasNotas.Visible = true;
+    }
+
+    List<LinhaDoc> XmlsSelecionadosConsulta() => gridConsulta.SelectedRows.Cast<DataGridViewRow>()
+        .Select(r => r.Tag).OfType<LinhaConsulta>().Where(l => l.Arquivo is not null)
+        .Select(l => LinhaDe(l.Arquivo!)).ToList();
+
+    void AtualizarAcoesConsulta()
+    {
+        var temXml = gridConsulta.SelectedRows.Cast<DataGridViewRow>()
+            .Any(r => r.Tag is LinhaConsulta { Arquivo: not null });
+        btDanfeConsulta.Enabled = btXmlConsulta.Enabled = temXml;
     }
 
     async Task AbrirPortal(string? chave = null)
@@ -644,7 +777,7 @@ public sealed class MainForm : Form
         finally
         {
             _ocupado = false;
-            btBuscar.Enabled = btChave.Enabled = true;
+            if (!IsDisposed && !Disposing) btBuscar.Enabled = btChave.Enabled = true;
             btBuscar.Text = "Buscar notas novas";
             UseWaitCursor = false;
             await RecarregarLista();
