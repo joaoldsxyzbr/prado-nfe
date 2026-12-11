@@ -70,6 +70,40 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
                 }
                 return resultado;
             }
+            // Candidato 2: índice pontual só das chaves pedidas, na mesma ordem de preferência.
+            // Não lê XML e conserva File.Exists na grafia que a busca atual espera.
+            List<string?> Indexado(string[] termos, CancellationToken ct = default)
+            {
+                if (termos.Length == 1) return Original(termos, ct);
+                if (ct.IsCancellationRequested) return [];
+                var pendentes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var chave in termos) pendentes.TryAdd(chave + ".xml", chave);
+                var achados = new Dictionary<string, string>();
+                foreach (var cnpj in empresas)
+                    foreach (var tipo in tipos)
+                    {
+                        if (pendentes.Count == 0 || ct.IsCancellationRequested) break;
+                        var dir = Path.Combine(raiz, cnpj, tipo);
+                        if (!Directory.Exists(dir)) continue;
+                        foreach (var mes in Directory.EnumerateDirectories(dir))
+                        {
+                            if (pendentes.Count == 0 || ct.IsCancellationRequested) break;
+                            foreach (var arquivo in Directory.EnumerateFiles(mes))
+                            {
+                                if (ct.IsCancellationRequested) return [];
+                                var nome = Path.GetFileName(arquivo);
+                                if (!pendentes.TryGetValue(nome, out var chave)) continue;
+                                var caminho = Path.Combine(mes, chave + ".xml");
+                                if (!File.Exists(caminho)) continue;
+                                achados.Add(chave, caminho);
+                                pendentes.Remove(nome);
+                            }
+                        }
+                    }
+                if (ct.IsCancellationRequested) return [];
+                return termos.Select(chave => achados.GetValueOrDefault(chave)).ToList();
+            }
+
             string[] pequeno = [chaves[0]];
             var grande = Enumerable.Range(0, 249).Select(i => chaves[(i * 197) % chaves.Count]).Append(new string('9', 44)).ToArray();
             Assert.Equal(250, grande.Length);
@@ -79,9 +113,11 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
             using var cancelado = new CancellationTokenSource();
             cancelado.Cancel();
             Assert.Empty(Candidato(grande, cancelado.Token));
+            Assert.Empty(Indexado(grande, cancelado.Token));
             foreach (var lote in new[] { pequeno, grande })
             {
                 Assert.Equal(Original(lote), Candidato(lote));
+                Assert.Equal(Original(lote), Indexado(lote));
                 static double Tempo(Action busca)
                 {
                     var t = Stopwatch.StartNew();
@@ -90,13 +126,15 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
                 }
                 var antes = new List<double>();
                 var depois = new List<double>();
+                var indexado = new List<double>();
                 for (var n = 0; n < 7; n++)
                 {
                     if (n % 2 == 0) antes.Add(Tempo(() => Original(lote)));
                     depois.Add(Tempo(() => Candidato(lote)));
+                    indexado.Add(Tempo(() => Indexado(lote)));
                     if (n % 2 != 0) antes.Add(Tempo(() => Original(lote)));
                 }
-                output.WriteLine($"4000 XMLs; {lote.Length} chaves; mediana original {antes.Order().ElementAt(3):F3} ms, cache {depois.Order().ElementAt(3):F3} ms");
+                output.WriteLine($"4000 XMLs; {lote.Length} chaves; mediana original {antes.Order().ElementAt(3):F3} ms, cache {depois.Order().ElementAt(3):F3} ms, índice {indexado.Order().ElementAt(3):F3} ms");
             }
         }
         finally { Directory.Delete(raiz, true); }
