@@ -349,13 +349,14 @@ public sealed class MainForm : Form
             MostrarPasta();
             if (SaidaTesteConsulta is { } saidaConsulta)
             {
+                var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
                 var chaves = new[] {
                     "35261211222333000181550010000012341000012349",
                     "35261211222333000181550010000012351000012354",
                 };
                 txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
                 await BaixarChave();
-                File.WriteAllText(saidaConsulta, lbChaveStatus.Text);
+                File.WriteAllText(saidaConsulta, $"{lbChaveStatus.Text}\nInício sem busca geral: {consultaIniciaLimpa}");
                 Close();
                 return;
             }
