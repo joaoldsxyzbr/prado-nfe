@@ -83,9 +83,16 @@ public sealed class PortalForm : Form
         }
 
         var core = web.CoreWebView2;
+        core.NavigationStarting += (_, e) => { if (!PortalConsulta.EnderecoOficial(e.Uri)) e.Cancel = true; };
+        core.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (PortalConsulta.EnderecoOficial(e.Uri)) Ir(e.Uri);
+        };
         core.ClientCertificateRequested += (_, e) =>
         {
-            // Escolhe sozinho o certificado configurado no programa.
+            if (!PortalConsulta.HostOficial(e.Host)) { e.Handled = true; return; }
+            // Escolhe sozinho o certificado configurado no programa, só para o portal.
             var c = e.MutuallyTrustedCertificates.FirstOrDefault(x =>
             {
                 try { return string.Equals(x.ToX509Certificate2().Thumbprint, _thumbprint, StringComparison.OrdinalIgnoreCase); }
@@ -93,13 +100,18 @@ public sealed class PortalForm : Form
             });
             if (c is not null) { e.SelectedCertificate = c; e.Handled = true; }
         };
-        core.DownloadStarting += (_, e) => CapturarDownload(e);
+        core.DownloadStarting += (_, e) =>
+        {
+            if (PortalConsulta.EnderecoOficial(core.Source)) CapturarDownload(e);
+            else { e.Cancel = true; e.Handled = true; }
+        };
         core.NavigationCompleted += async (_, e) =>
         {
             if (!e.IsSuccess) { Status($"O portal não abriu ({e.WebErrorStatus}). Tente \"Início NF-e\".", Tema.Erro); return; }
+            if (!PortalConsulta.EnderecoOficial(core.Source)) return;
             if (_chave is null) { Status("Digite a chave, resolva o captcha e clique em Continuar. Depois, \"Download do documento\".", Tema.TextoSuave); return; }
             // Preenche a chave quando a página tiver o campo (o captcha continua com você).
-            var js = "(function(k){var c=document.querySelector(\"input[id*='txtChaveAcesso']\");if(c&&!c.value){c.value=k;return true;}return false;})('" + _chave + "')";
+            var js = "(function(k){var c=document.querySelector(\"input[id*='txtChaveAcesso'],input[name*='txtChaveAcesso']\");if(!c)return false;if(!c.value){c.value=k;c.dispatchEvent(new Event('input',{bubbles:true}));c.dispatchEvent(new Event('change',{bubbles:true}));}return c.value===k;})(" + System.Text.Json.JsonSerializer.Serialize(_chave) + ")";
             var ok = await core.ExecuteScriptAsync(js);
             Status(ok == "true"
                 ? "Chave preenchida. Resolva o captcha, clique em Continuar e depois em \"Download do documento\"."
@@ -113,7 +125,7 @@ public sealed class PortalForm : Form
         var dir = Path.Combine(Path.GetTempPath(), "PradoNFe", "portal");
         Directory.CreateDirectory(dir);
         var nome = Path.GetFileName(e.ResultFilePath);
-        var destino = Path.Combine(dir, $"{DateTime.Now:HHmmss}-{(string.IsNullOrWhiteSpace(nome) ? "download" : nome)}");
+        var destino = Path.Combine(dir, $"{Guid.NewGuid():N}-{(string.IsNullOrWhiteSpace(nome) ? "download" : nome)}");
         e.ResultFilePath = destino;
         e.Handled = true; // sem a barra de downloads do Edge
         Status("Baixando do portal...", Tema.TextoSuave);
@@ -135,12 +147,17 @@ public sealed class PortalForm : Form
             try { info = InfoXml.Ler(xml); }
             catch
             {
-                Status($"O portal entregou um arquivo que não é XML de nota. Ficou em {arquivo}", Tema.Alerta);
+                Status("O portal não entregou um XML de nota. Nada foi importado.", Tema.Alerta);
                 return;
             }
             if (info.Categoria != CategoriaDoc.Completo || info.Chave is null)
             {
                 Status("O arquivo baixado não é o XML completo da nota.", Tema.Alerta);
+                return;
+            }
+            if (!PortalConsulta.ChaveConfere(_chave, info.Chave))
+            {
+                Status("O XML baixado não corresponde à chave selecionada. Não foi importado.", Tema.Alerta);
                 return;
             }
             // Guarda na pasta da empresa que aparece no XML (destinatário, transportador...), ou na primeira.
@@ -158,6 +175,7 @@ public sealed class PortalForm : Form
                 assinado || !r.Novo ? Tema.Sucesso : Tema.Alerta);
         }
         catch (Exception ex) { Status($"Erro ao salvar o XML: {ex.Message}", Tema.Erro); }
+        finally { try { File.Delete(arquivo); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }
 
     void Status(string msg, Color cor)

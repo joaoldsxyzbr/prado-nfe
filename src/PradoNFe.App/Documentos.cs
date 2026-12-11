@@ -126,7 +126,14 @@ public sealed class Documentos
         {
             var proc = FuncoesXml.XmlStringParaClasse<NFe.Classes.nfeProc>(xml);
             AplicarVerduras(proc, verduras); // só no DANFE em memória; o XML salvo não muda
-            new DanfeFrNfe(proc, new ConfiguracaoDanfeNfe(), "Prado NF-e", Layout("NFeRetrato.frx")).ExportarPdf(pdf);
+            var cultura = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+                var config = new ConfiguracaoDanfeNfe(duasLinhas: true);
+                new DanfeFrNfe(proc, config, "Prado NF-e", Layout("NFeRetrato.frx")).ExportarPdf(pdf);
+            }
+            finally { System.Globalization.CultureInfo.CurrentCulture = cultura; }
         }
         else
         {
@@ -177,7 +184,25 @@ public sealed class Documentos
         using var src = typeof(Documentos).Assembly.GetManifestResourceStream("frx." + nome)
             ?? throw new InvalidOperationException($"Layout {nome} não encontrado no programa.");
         using var dst = File.Create(destino);
-        src.CopyTo(dst);
+        if (nome != "NFeRetrato.frx") { src.CopyTo(dst); return destino; }
+
+        // Mantém o leiaute fiscal embutido e ajusta só a apresentação da tabela de produtos.
+        var modelo = XDocument.Load(src, LoadOptions.PreserveWhitespace);
+        XElement? Objeto(string id) => modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id);
+        foreach (var id in new[] { "DadosProdutos", "prodTable", "prodRow" })
+            Objeto(id)?.SetAttributeValue("Height", "16.0");
+        Objeto("prodRow")?.SetAttributeValue("AutoSize", "true");
+        Objeto("DadosProdutosHeader")?.SetAttributeValue("RepeatOnEveryPage", "true");
+        foreach (var id in new[] { "prodCodigoCell", "prodNomeCell" })
+        {
+            var celula = Objeto(id);
+            celula?.SetAttributeValue("Font", "Times New Roman, 7pt");
+            celula?.SetAttributeValue("Padding", "2, 2, 2, 2");
+            celula?.SetAttributeValue("WordWrap", "true");
+            celula?.SetAttributeValue("VertAlign", "Top");
+        }
+        Objeto("prodNomeCell")?.SetAttributeValue("HorzAlign", "Left");
+        modelo.Save(dst, SaveOptions.DisableFormatting);
         return destino;
     }
 }

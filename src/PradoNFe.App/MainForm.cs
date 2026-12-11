@@ -374,6 +374,9 @@ public sealed class MainForm : Form
                 txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
                 await BaixarChave();
                 var resumoConsulta = lbChaveStatus.Text;
+                gridConsulta.ClearSelection();
+                gridConsulta.Rows[1].Selected = true;
+                var chavePortal = ChavePortalDaConsulta() == chaves[1];
                 var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
                     && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
                 await NavegarParaNotas(true);
@@ -383,7 +386,7 @@ public sealed class MainForm : Form
                 if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
                 var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
                     bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}");
+                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}");
                 Close();
                 return;
             }
@@ -733,8 +736,9 @@ public sealed class MainForm : Form
         gridConsulta.SelectionChanged += (_, _) => AtualizarAcoesConsulta();
         gridConsulta.CellDoubleClick += async (_, e) =>
         {
-            if (e.RowIndex >= 0 && gridConsulta.Rows[e.RowIndex].Tag is LinhaConsulta { Arquivo: { } arquivo })
-                await AbrirDanfe(arquivo);
+            if (_ocupado || e.RowIndex < 0 || gridConsulta.Rows[e.RowIndex].Tag is not LinhaConsulta linha) return;
+            if (linha.Arquivo is { } arquivo) await AbrirDanfe(arquivo);
+            else await AbrirPortal(linha.Chave);
         };
         var barra = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, WrapContents = false };
         barra.Controls.AddRange(new Control[] { btDanfeConsulta, btPastaConsulta, btXmlConsulta, btPdfConsulta, btPararConsulta, lbConsultaResumo });
@@ -824,13 +828,36 @@ public sealed class MainForm : Form
         btPdfConsulta.Text = quantidade > 1 ? "Salvar PDFs em lote" : "Salvar PDF como...";
     }
 
+    string? ChavePortalDaConsulta() => PortalConsulta.EscolherChave(Chaves.Extrair(txChave.Text),
+        gridConsulta.SelectedRows.Cast<DataGridViewRow>().Select(r => r.Tag).OfType<LinhaConsulta>().Select(l => l.Chave));
+
     async Task AbrirPortal(string? chave = null)
     {
+        if (_ocupado) return;
         if (_cert is null || string.IsNullOrWhiteSpace(_cfg.Pasta)) { MessageBox.Show(this, "Configure o certificado e a pasta primeiro.", Text); return; }
-        chave ??= Digitos(txChave.Text) is { Length: 44 } c ? c : null;
+        chave ??= ChavePortalDaConsulta();
+        if (chave is null)
+        {
+            MessageBox.Show(this, "Cole uma chave válida ou selecione uma única nota no resultado da consulta.", Text);
+            return;
+        }
         using var f = new PortalForm(_cert.Thumbprint, new Armazenamento(_cfg.Pasta!), Empresas, chave);
         f.ShowDialog(this);
-        if (f.Salvo is { } xml) ChaveResultado("XML salvo a partir do portal.", xml);
+        if (f.Salvo is not { } xml) return;
+
+        if (!vendoNotas)
+        {
+            var linha = gridConsulta.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => Equals(r.Cells[0].Value, chave));
+            if (linha is not null)
+            {
+                linha.Tag = new LinhaConsulta(chave, "XML salvo pelo Portal", xml);
+                linha.Cells[1].Value = "XML salvo pelo Portal";
+                var completos = gridConsulta.Rows.Cast<DataGridViewRow>().Count(r => r.Tag is LinhaConsulta { Arquivo: not null });
+                lbConsultaResumo.Text = $"{completos} de {gridConsulta.Rows.Count} com XML";
+                AtualizarAcoesConsulta();
+            }
+            else ChaveResultado("XML salvo a partir do portal.", xml);
+        }
         notasCarregadas = false;
         if (vendoNotas) await RecarregarLista();
     }

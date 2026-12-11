@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada]
+    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -48,6 +48,15 @@ jobs:
             $p = Start-Process publish/PradoNFe.exe -ArgumentList '--danfe-teste', "$PWD/tests/fixtures/$n.xml", "$PWD/captura/danfe-$n.pdf" -PassThru -Wait
             if (-not (Test-Path "captura/danfe-$n.pdf") -or (Get-Item "captura/danfe-$n.pdf").Length -lt 5000) { throw "DANFE $n não foi gerado (exit $($p.ExitCode))" }
           }
+          # PDF de regressão: descrições longas e notas de várias páginas.
+          python -m pip install --disable-pip-version-check pypdf==6.4.1
+          if ($LASTEXITCODE -ne 0) { throw 'Dependência de inspeção do PDF não foi instalada' }
+          python tests/validar_danfe.py preparar tests/fixtures/nfe-exemplo.xml "$PWD/danfe-itens-longos.xml"
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture de itens longos não foi criada' }
+          $render = Start-Process publish/PradoNFe.exe -ArgumentList '--danfe-teste', "$PWD/danfe-itens-longos.xml", "$PWD/captura/danfe-itens-longos.pdf" -PassThru -Wait
+          if ($render.ExitCode -ne 0) { throw 'Falha na geração do DANFE de várias páginas' }
+          python tests/validar_danfe.py verificar captura/danfe-nfe-exemplo.pdf captura/danfe-nfe-verduras.pdf captura/danfe-itens-longos.pdf
+          if ($LASTEXITCODE -ne 0) { throw 'Layout do DANFE não passou' }
           # 2) Tela principal com notas de exemplo, modo claro e escuro (CNPJ fictício)
           $cnpj = '12345678000195'
           $d = "$PWD/demo/$cnpj/NFe/2026-12"; New-Item -ItemType Directory -Force $d | Out-Null
@@ -82,6 +91,7 @@ jobs:
           if ($resConsulta -notmatch 'Início sem busca geral: True') { throw 'A busca geral ainda disputa espaço na tela de chaves' }
           if ($resConsulta -notmatch 'Notas separadas e volta: True') { throw 'Não consegui alternar entre a busca por chave e as notas salvas' }
           if ($resConsulta -notmatch 'Ações de XML visíveis por inteiro: True') { throw 'Os botões de ação do XML ficaram cortados' }
+          if ($resConsulta -notmatch 'Portal usa a segunda chave selecionada: True') { throw 'O Portal não recebeu a chave da linha selecionada' }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($modo in 'claro', 'escuro') {
             $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru
