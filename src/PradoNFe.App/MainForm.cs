@@ -8,6 +8,8 @@ public sealed class MainForm : Form
 {
     readonly Configuracao _cfg = Configuracao.Carregar();
     readonly Documentos _docs = new();
+    int _revisaoLista;
+    bool _atualizandoEmpresas;
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5 * 60 * 1000 };
     bool _ocupado;
     List<LinhaDoc> _linhas = new();
@@ -73,7 +75,7 @@ public sealed class MainForm : Form
         MontarTela();
         Tema.Aplicar(this);
         AtualizarTextoTema();
-        Shown += (_, _) => Iniciar();
+        Shown += async (_, _) => await Iniciar();
         _timer.Tick += async (_, _) => { if (_cfg.Automatico) await Buscar(automatico: true); };
         _timer.Start();
     }
@@ -160,15 +162,15 @@ public sealed class MainForm : Form
         cbPeriodo.SelectedIndex = 0;
 
         // Eventos
-        btConfig.Click += (_, _) => AbrirConfiguracoes();
-        btTema.Click += (_, _) =>
+        btConfig.Click += async (_, _) => await AbrirConfiguracoes();
+        btTema.Click += async (_, _) =>
         {
             _cfg.Escuro = !_cfg.Escuro;
             _cfg.Salvar();
             Tema.DefinirEscuro(_cfg.Escuro);
             Tema.Aplicar(this);
             AtualizarTextoTema();
-            AplicarConfiguracao();
+            await AplicarConfiguracao();
         };
         btBuscar.Click += async (_, _) => await Buscar(automatico: false);
         btChave.Click += async (_, _) => await BaixarChave();
@@ -178,9 +180,9 @@ public sealed class MainForm : Form
             // Colou uma chave completa? Já baixa sem precisar clicar.
             if (Digitos(txChave.Text).Length == 44 && !_ocupado && txChave.Focused) await BaixarChave();
         };
-        cbEmpresa.SelectedIndexChanged += (_, _) => AplicarFiltro();
-        btLote.Click += (_, _) => AbrirLote();
-        btPortal.Click += (_, _) => AbrirPortal();
+        cbEmpresa.SelectedIndexChanged += (_, _) => { if (!_atualizandoEmpresas) AplicarFiltro(); };
+        btLote.Click += async (_, _) => await AbrirLote();
+        btPortal.Click += async (_, _) => await AbrirPortal();
         cbPeriodo.SelectedIndexChanged += (_, _) => AplicarFiltro();
         txFiltro.TextChanged += (_, _) => AplicarFiltro();
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) VerDanfe(); };
@@ -199,7 +201,7 @@ public sealed class MainForm : Form
         menu.Items.Add("Copiar chave", null, (_, _) => btCopiar.PerformClick());
         menu.Items.Add("Salvar XML como...", null, (_, _) => SalvarXmls(Selecionadas()));
         menu.Items.Add("Abrir pasta do XML", null, (_, _) => btXml.PerformClick());
-        menu.Items.Add("Abrir no portal da SEFAZ", null, (_, _) => { if (Selecionada()?.Chave is { } c) AbrirPortal(c); });
+        menu.Items.Add("Abrir no portal da SEFAZ", null, async (_, _) => { if (Selecionada()?.Chave is { } c) await AbrirPortal(c); });
         grid.ContextMenuStrip = menu;
         btCopiar.Click += (_, _) =>
         {
@@ -213,11 +215,11 @@ public sealed class MainForm : Form
             pnLog.Visible = !pnLog.Visible;
             btDetalhes.Text = pnLog.Visible ? "Esconder detalhes" : "Mostrar detalhes";
         };
-        KeyDown += (_, e) =>
+        KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.F5) { e.SuppressKeyPress = true; _ = Buscar(automatico: false); }
             if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
-            if (e.Control && e.Shift && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; AbrirLote(); }
+            if (e.Control && e.Shift && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; await AbrirLote(); }
         };
     }
 
@@ -297,7 +299,7 @@ public sealed class MainForm : Form
     public bool DemoEscuro { get; init; }
     internal string? SaidaTesteResponsividade { get; init; }
 
-    void Iniciar()
+    async Task Iniciar()
     {
         if (Demo is { } d)
         {
@@ -321,13 +323,14 @@ public sealed class MainForm : Form
                 using var batimento = new System.Windows.Forms.Timer { Interval = 100 };
                 batimento.Tick += (_, _) => pulsos++;
                 batimento.Start();
-                RecarregarLista();
+                await RecarregarLista();
                 batimento.Stop();
                 File.WriteAllText(saida, $"{pulsos} {_linhas.Count}");
                 Close();
                 return;
             }
-            RecarregarLista();
+            await RecarregarLista();
+            if (IsDisposed || Disposing) return;
             if (_linhas.FirstOrDefault() is { } primeira) ChaveResultado("XML baixado.", primeira.Caminho);
             Status("Última busca: 10/12 13:25. A SEFAZ só permite nova busca às 14:25.");
             return;
@@ -335,23 +338,23 @@ public sealed class MainForm : Form
         if (!ConfiguracaoCompleta())
         {
             Status("Vamos configurar: escolha o certificado e a pasta dos XMLs.");
-            AbrirConfiguracoes();
+            await AbrirConfiguracoes();
         }
-        else AplicarConfiguracao();
+        else await AplicarConfiguracao();
     }
 
     bool ConfiguracaoCompleta() =>
         !string.IsNullOrWhiteSpace(_cfg.Thumbprint) && !string.IsNullOrWhiteSpace(_cfg.Pasta)
         && Certificados.Listar().Any(c => c.Thumbprint == _cfg.Thumbprint);
 
-    void AbrirConfiguracoes()
+    async Task AbrirConfiguracoes()
     {
         using var f = new ConfigForm(_cfg);
         f.ShowDialog(this);
-        AplicarConfiguracao();
+        await AplicarConfiguracao();
     }
 
-    void AplicarConfiguracao()
+    async Task AplicarConfiguracao()
     {
         _cert = Certificados.Listar().FirstOrDefault(c => c.Thumbprint == _cfg.Thumbprint);
         if (_cert is null)
@@ -368,8 +371,8 @@ public sealed class MainForm : Form
         }
         MostrarPasta();
         CarregarVerduras();
-        RecarregarLista();
         AtualizarStatusConsulta();
+        await RecarregarLista();
     }
 
     void MostrarPasta()
@@ -388,7 +391,6 @@ public sealed class MainForm : Form
             _verduras = Verduras.Padrao();
             Status($"Arquivo de verduras com erro, usando o padrão: {ex.Message}", Tema.Alerta);
         }
-        _docs.Verduras = _verduras;
     }
 
     void AtualizarTextoTema() => btTema.Text = Tema.Escuro ? "Modo claro" : "Modo escuro";
@@ -531,7 +533,7 @@ public sealed class MainForm : Form
         });
     }
 
-    void AbrirLote()
+    async Task AbrirLote()
     {
         if (_ocupado) { Status("Espere a busca atual terminar.", Tema.Alerta); return; }
         var p = Preparar(silencioso: false);
@@ -543,17 +545,17 @@ public sealed class MainForm : Form
             using var f = new LoteForm(s, arm, empresas, _verduras, Digitos(txChave.Text).Length == 44 ? txChave.Text : null);
             f.ShowDialog(this);
         }
-        finally { _ocupado = false; RecarregarLista(); }
+        finally { _ocupado = false; await RecarregarLista(); }
     }
 
-    void AbrirPortal(string? chave = null)
+    async Task AbrirPortal(string? chave = null)
     {
         if (_cert is null || string.IsNullOrWhiteSpace(_cfg.Pasta)) { MessageBox.Show(this, "Configure o certificado e a pasta primeiro.", Text); return; }
         chave ??= Digitos(txChave.Text) is { Length: 44 } c ? c : null;
         using var f = new PortalForm(_cert.Thumbprint, new Armazenamento(_cfg.Pasta!), Empresas, chave);
         f.ShowDialog(this);
         if (f.Salvo is { } xml) ChaveResultado("XML salvo a partir do portal.", xml);
-        RecarregarLista();
+        await RecarregarLista();
     }
 
     async Task Ocupado(string mensagem, Func<IProgress<string>, Task> acao)
@@ -570,28 +572,62 @@ public sealed class MainForm : Form
             btBuscar.Enabled = btChave.Enabled = true;
             btBuscar.Text = "Buscar notas novas";
             UseWaitCursor = false;
-            RecarregarLista();
+            await RecarregarLista();
         }
     }
 
     // ---------------- Lista ----------------
 
-    void RecarregarLista()
+    async Task RecarregarLista()
     {
-        if (SaidaTesteResponsividade is not null) Thread.Sleep(1200);
-        var empresas = Empresas;
-        var varias = empresas.Count > 1;
-        _linhas = Directory.Exists(_cfg.Pasta)
-            ? empresas.SelectMany(e => _docs.Listar(_cfg.Pasta!, e.Cnpj).Select(l => varias ? l with { Empresa = e.Curto } : l))
-                .OrderByDescending(l => l.Data).ToList()
-            : new();
+        var revisao = ++_revisaoLista;
+        var pasta = _cfg.Pasta;
+        var empresas = Empresas.Select(e => (e.Cnpj, e.Curto)).ToArray();
+        var varias = empresas.Length > 1;
+        var verduras = _verduras;
+        var testeLento = SaidaTesteResponsividade is not null;
 
-        // Filtro e coluna de empresa só aparecem com mais de um CNPJ.
+        List<LinhaDoc> linhas;
+        try
+        {
+            linhas = await Task.Run(() =>
+            {
+                lock (_docs)
+                {
+                    if (testeLento) Thread.Sleep(1200);
+                    if (!Directory.Exists(pasta)) return new List<LinhaDoc>();
+                    if (!ReferenceEquals(_docs.Verduras, verduras)) _docs.Verduras = verduras;
+                    return empresas.SelectMany(e => _docs.Listar(pasta!, e.Cnpj)
+                            .Select(l => varias ? l with { Empresa = e.Curto } : l))
+                        .OrderByDescending(l => l.Data).ToList();
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && !Disposing && revisao == _revisaoLista)
+                Status($"Não consegui ler a pasta dos XMLs: {ex.Message}", Tema.Erro);
+            return;
+        }
+        if (IsDisposed || Disposing || revisao != _revisaoLista) return;
+        _linhas = linhas;
+
+        // Evita aplicar o filtro várias vezes enquanto o combo é reconstruído.
         var sel = cbEmpresa.SelectedIndex;
-        cbEmpresa.Items.Clear();
-        cbEmpresa.Items.Add("Todas as empresas");
-        foreach (var e in empresas) cbEmpresa.Items.Add(e.Curto);
-        cbEmpresa.SelectedIndex = sel >= 0 && sel < cbEmpresa.Items.Count ? sel : 0;
+        _atualizandoEmpresas = true;
+        cbEmpresa.BeginUpdate();
+        try
+        {
+            cbEmpresa.Items.Clear();
+            cbEmpresa.Items.Add("Todas as empresas");
+            foreach (var e in empresas) cbEmpresa.Items.Add(e.Curto);
+            cbEmpresa.SelectedIndex = sel >= 0 && sel < cbEmpresa.Items.Count ? sel : 0;
+        }
+        finally
+        {
+            cbEmpresa.EndUpdate();
+            _atualizandoEmpresas = false;
+        }
         cbEmpresa.Visible = varias;
         foreach (DataGridViewColumn c in grid.Columns)
             if (c.DataPropertyName == nameof(LinhaDoc.Empresa)) c.Visible = varias;
