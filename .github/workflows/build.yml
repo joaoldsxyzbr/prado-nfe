@@ -62,6 +62,9 @@ jobs:
             $v = [version](($p.version -replace '[\[\] ]','' -split ',')[0])
             if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw 'Runtime win-x64 afetado pelo advisory' }
           }
+      - name: Medir índice com consulta fiscal viva
+        if: github.ref == 'refs/heads/experiencia/prado-indice-local-sefiscal'
+        run: dotnet test tests/PradoNFe.Tests -c Release --no-build --filter BuscaLocalBenchmark --logger "console;verbosity=detailed"
       - name: Gerar .exe portátil
         run: dotnet publish src/PradoNFe.App -c Release -o publish --no-restore
       - name: Conferir executável portátil e grafo publicado
