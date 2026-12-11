@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna, trabalho/prado-compatibilidade, trabalho/prado-net10]
+    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa, design/danfe-previa-interna, trabalho/prado-compatibilidade]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -62,7 +62,7 @@ jobs:
             if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw 'Runtime win-x64 afetado pelo advisory' }
           }
       - name: Gerar .exe portátil
-        run: dotnet publish src/PradoNFe.App -c Release -o publish
+        run: dotnet publish src/PradoNFe.App -c Release -o publish --no-restore
       - name: Conferir executável portátil e grafo publicado
         shell: pwsh
         run: |
@@ -71,8 +71,10 @@ jobs:
           $deps = @(Get-ChildItem src/PradoNFe.App/bin/Release -Filter PradoNFe.deps.json -Recurse | Where-Object { $_.Directory.Name -eq 'win-x64' })
           if ($deps.Count -ne 1) { throw 'Manifesto de dependências win-x64 não encontrado' }
           $manifesto = Get-Content $deps[0].FullName -Raw | ConvertFrom-Json -AsHashtable
-          foreach ($pacote in $manifesto.libraries.Keys | Where-Object { $_ -match '^(Microsoft.Bcl.Cryptography|System.Text.Json|System.Formats.Cbor|runtimepack.Microsoft.NETCore.App.Runtime.win-x64)/' }) {
-            Write-Host "Manifesto do executável: $pacote"
+          $runtimePublicado = @($manifesto.libraries.Keys | Where-Object { $_ -like 'runtimepack.Microsoft.NETCore.App.Runtime.win-x64/*' })
+          if ($runtimePublicado.Count -ne 1) { throw 'Runtime autônomo win-x64 ausente do manifesto' }
+          foreach ($pacote in ($manifesto.libraries.Keys | Where-Object { $_ -match '^(Microsoft.Bcl.Cryptography|System.Text.Json|System.Formats.Cbor|runtimepack.Microsoft.NETCore.App.Runtime.win-x64)/' })) {
+            "Manifesto do executável: $pacote" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
             $v = [version](($pacote -split '/')[1])
             if (($v.Major -eq 10 -and $v -lt [version]'10.0.16') -or $v -eq [version]'11.0.0') { throw "Payload afetado pelo advisory: $pacote" }
           }
