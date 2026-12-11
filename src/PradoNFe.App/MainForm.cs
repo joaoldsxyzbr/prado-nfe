@@ -11,6 +11,7 @@ public sealed class MainForm : Form
     int _revisaoLista;
     bool _atualizandoEmpresas;
     bool _gerandoPdf;
+    int _aplicacoesFiltroTeste;
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5 * 60 * 1000 };
     bool _ocupado;
     List<LinhaDoc> _linhas = new();
@@ -332,7 +333,16 @@ public sealed class MainForm : Form
                     await GerarPdfParaArquivo(amostra.Caminho, testePdf, _verduras);
                 batimento.Stop();
                 var bytes = File.Exists(testePdf) ? new FileInfo(testePdf).Length : 0;
-                File.WriteAllText(saida, $"{pulsosLista} {_linhas.Count} {pulsos} {bytes}");
+                var pulsosPdf = pulsos;
+                var antesFiltro = _aplicacoesFiltroTeste;
+                foreach (var termo in new[] { "z", "zz", "zzz", "zzzz", "zzzzzsemresultados" })
+                    txFiltro.Text = termo;
+                await Task.Delay(400);
+                var rebinds = _aplicacoesFiltroTeste - antesFiltro;
+                var encontradas = grid.Rows.Count;
+                txFiltro.Clear();
+                await Task.Delay(400);
+                File.WriteAllText(saida, $"{pulsosLista} {_linhas.Count} {pulsosPdf} {bytes} {rebinds} {encontradas} {grid.Rows.Count}");
                 Close();
                 return;
             }
@@ -643,6 +653,7 @@ public sealed class MainForm : Form
 
     void AplicarFiltro()
     {
+        if (SaidaTesteResponsividade is not null) _aplicacoesFiltroTeste++;
         IEnumerable<LinhaDoc> q = _linhas;
         if (_tipoSel() == 1) q = q.Where(l => l.Tipo == "NFe");
         if (_tipoSel() == 2) q = q.Where(l => l.Tipo == "CTe");
