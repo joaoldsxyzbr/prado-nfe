@@ -10,6 +10,7 @@ public sealed class MainForm : Form
     readonly Documentos _docs = new();
     int _revisaoLista;
     bool _atualizandoEmpresas;
+    bool _gerandoPdf;
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5 * 60 * 1000 };
     bool _ocupado;
     List<LinhaDoc> _linhas = new();
@@ -185,19 +186,19 @@ public sealed class MainForm : Form
         btPortal.Click += async (_, _) => await AbrirPortal();
         cbPeriodo.SelectedIndexChanged += (_, _) => AplicarFiltro();
         txFiltro.TextChanged += (_, _) => AplicarFiltro();
-        grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) VerDanfe(); };
-        grid.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; VerDanfe(); } };
+        grid.CellDoubleClick += async (_, e) => { if (e.RowIndex >= 0) await VerDanfe(); };
+        grid.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await VerDanfe(); } };
         grid.SelectionChanged += (_, _) => AtualizarBotoesAcao();
-        btDanfe.Click += (_, _) => VerDanfe();
+        btDanfe.Click += async (_, _) => await VerDanfe();
         btXml.Click += (_, _) => { if (Selecionada() is { } l) MostrarNaPasta(l.Caminho); };
         btSalvarXml.Click += (_, _) => SalvarXmls(Selecionadas());
-        btResDanfe.Click += (_, _) => { if (_ultimoXml is not null) AbrirDanfe(_ultimoXml); };
+        btResDanfe.Click += async (_, _) => { if (_ultimoXml is not null) await AbrirDanfe(_ultimoXml); };
         btResPasta.Click += (_, _) => { if (_ultimoXml is not null) MostrarNaPasta(_ultimoXml); };
         btResXml.Click += (_, _) => { if (_ultimoXml is not null) SalvarXmls(new() { LinhaDe(_ultimoXml) }); };
         btResPdf.Click += async (_, _) => { if (_ultimoXml is not null) await SalvarPdf(_ultimoXml); };
         lbPasta.LinkClicked += (_, _) => { if (Directory.Exists(_cfg.Pasta)) Process.Start("explorer.exe", $"\"{_cfg.Pasta}\""); };
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Ver DANFE", null, (_, _) => VerDanfe());
+        menu.Items.Add("Ver DANFE", null, async (_, _) => await VerDanfe());
         menu.Items.Add("Copiar chave", null, (_, _) => btCopiar.PerformClick());
         menu.Items.Add("Salvar XML como...", null, (_, _) => SalvarXmls(Selecionadas()));
         menu.Items.Add("Abrir pasta do XML", null, (_, _) => btXml.PerformClick());
@@ -709,45 +710,44 @@ public sealed class MainForm : Form
         btSalvarXml.Enabled = l is not null;
     }
 
-    void VerDanfe()
+    async Task VerDanfe()
     {
         var sel = Selecionadas();
-        if (sel.Count > 1) { GerarVarios(sel); return; }
+        if (sel.Count > 1) { await GerarVarios(sel); return; }
         if (Selecionada() is not { } l) return;
         if (l.Situacao != "XML completo")
         {
             Status("Essa nota ainda está só como resumo. O DANFE fica disponível quando o XML completo chegar.", Tema.Alerta);
             return;
         }
-        AbrirDanfe(l.Caminho);
+        await AbrirDanfe(l.Caminho);
     }
 
     /// <summary>Várias notas selecionadas: gera os PDFs numa pasta e abre a pasta.</summary>
-    void GerarVarios(List<LinhaDoc> sel)
+    Task GerarVarios(List<LinhaDoc> sel) => DurantePdf(async () =>
     {
-        var dir = Path.Combine(Path.GetTempPath(), "PradoNFe", $"danfes-{DateTime.Now:yyyyMMdd-HHmmss}");
+        var dir = Path.Combine(Path.GetTempPath(), "PradoNFe", $"danfes-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
+        var completos = sel.Where(x => x.Situacao == "XML completo").ToArray();
+        var verduras = _verduras;
         int ok = 0, erro = 0;
-        UseWaitCursor = true;
-        try
+        foreach (var (nota, i) in completos.Select((nota, i) => (nota, i)))
         {
-            foreach (var l in sel.Where(x => x.Situacao == "XML completo"))
+            if (IsDisposed || Disposing) return;
+            var l = nota;
+            try
             {
-                try
-                {
-                    var nome = $"{l.Data:yyyy-MM-dd} {Seguro(l.Emitente)} {l.Numero}.pdf".Trim();
-                    Documentos.GerarPdf(l.Caminho, Path.Combine(dir, nome), _verduras);
-                    ok++;
-                    Status($"Gerando PDFs... {ok}/{sel.Count}");
-                    Application.DoEvents();
-                }
-                catch (Exception ex) { erro++; Log($"PDF {l.Chave}: {ex.Message}"); }
+                Status($"Gerando PDF {i + 1}/{completos.Length}...");
+                var nome = $"{l.Data:yyyy-MM-dd} {Seguro(l.Emitente)} {l.Numero}.pdf".Trim();
+                await GerarPdfParaArquivo(l.Caminho, Path.Combine(dir, nome), verduras);
+                ok++;
             }
+            catch (Exception ex) { if (!IsDisposed && !Disposing) Log($"PDF {l.Chave}: {ex.Message}"); erro++; }
         }
-        finally { UseWaitCursor = false; }
+        if (IsDisposed || Disposing) return;
         Status($"{ok} PDF(s) gerado(s){(erro > 0 ? $", {erro} com erro (veja detalhes)" : "")}.", erro > 0 ? Tema.Alerta : Tema.Sucesso);
         if (ok > 0) Process.Start("explorer.exe", $"\"{dir}\"");
-    }
+    });
 
     static string Seguro(string? s)
     {
@@ -755,12 +755,14 @@ public sealed class MainForm : Form
         return t.Length > 40 ? t[..40] : t;
     }
 
-    void AbrirDanfe(string caminhoXml)
+    Task AbrirDanfe(string caminhoXml) => DurantePdf(async () =>
     {
-        try { UseWaitCursor = true; Documentos.AbrirPdf(caminhoXml, _verduras); }
-        catch (Exception ex) { MessageBox.Show(this, $"Não consegui gerar o DANFE: {ex.Message}", Text); Log($"DANFE: {ex}"); }
-        finally { UseWaitCursor = false; }
-    }
+        Status("Gerando PDF...");
+        var pdf = await GerarPdfParaArquivo(caminhoXml, null, _verduras);
+        if (IsDisposed || Disposing) return;
+        Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
+        Status("PDF aberto no leitor padrão.", Tema.Sucesso);
+    });
 
     // ---------------- Status ----------------
 
@@ -844,20 +846,44 @@ public sealed class MainForm : Form
         Process.Start("explorer.exe", $"\"{pasta.SelectedPath}\"");
     }
 
-    async Task SalvarPdf(string caminhoXml)
+    Task SalvarPdf(string caminhoXml) => DurantePdf(async () =>
     {
         using var dlg = new SaveFileDialog { FileName = Path.GetFileNameWithoutExtension(caminhoXml) + ".pdf", Filter = "PDF (*.pdf)|*.pdf", Title = "Salvar DANFE em PDF" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        try { UseWaitCursor = true; await GerarPdfParaArquivo(caminhoXml, dlg.FileName, _verduras); Status($"PDF salvo em {dlg.FileName}", Tema.Sucesso); }
-        catch (Exception ex) { MessageBox.Show(this, $"Não consegui gerar o PDF: {ex.Message}", Text); }
-        finally { UseWaitCursor = false; }
+        var destino = dlg.FileName;
+        Status("Gerando PDF...");
+        await GerarPdfParaArquivo(caminhoXml, destino, _verduras);
+        if (!IsDisposed && !Disposing) Status($"PDF salvo em {destino}", Tema.Sucesso);
+    });
+
+    Task<string> GerarPdfParaArquivo(string caminhoXml, string? destino, Verduras? verduras)
+    {
+        var testeLento = SaidaTesteResponsividade is not null;
+        return Task.Run(() =>
+        {
+            if (testeLento) Thread.Sleep(1200);
+            return Documentos.GerarPdf(caminhoXml, destino, verduras);
+        });
     }
 
-    Task GerarPdfParaArquivo(string caminhoXml, string destino, Verduras? verduras)
+    async Task DurantePdf(Func<Task> operacao)
     {
-        if (SaidaTesteResponsividade is not null) Thread.Sleep(1200);
-        Documentos.GerarPdf(caminhoXml, destino, verduras);
-        return Task.CompletedTask;
+        if (_gerandoPdf)
+        {
+            Status("Já tem um PDF sendo gerado. Espere terminar.", Tema.Alerta);
+            return;
+        }
+        _gerandoPdf = true;
+        try { await operacao(); }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                Status($"Não consegui gerar ou abrir o PDF: {ex.Message}", Tema.Erro);
+                Log($"PDF: {ex}");
+            }
+        }
+        finally { _gerandoPdf = false; }
     }
 
     void Log(string msg) => txLog.AppendText($"{DateTime.Now:HH:mm:ss}  {msg}{Environment.NewLine}");
