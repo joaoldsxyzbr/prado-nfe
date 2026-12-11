@@ -1059,7 +1059,7 @@ public sealed class MainForm : Form
     Task AbrirDanfe(string caminhoXml) => DurantePdf(async () =>
     {
         Status("Gerando PDF...");
-        var pdf = await GerarPdfParaArquivo(caminhoXml, null, _verduras);
+        var pdf = await GerarPdfParaArquivo(caminhoXml, null, _verduras, previaInternaNfe: true);
         if (IsDisposed || Disposing) return;
         Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
         Status("PDF aberto no leitor padrão.", Tema.Sucesso);
@@ -1159,10 +1159,10 @@ public sealed class MainForm : Form
         if (!IsDisposed && !Disposing) Status($"PDF salvo em {destino}", Tema.Sucesso);
     });
 
-    Task<string> GerarPdfParaArquivo(string caminhoXml, string? destino, Verduras? verduras)
+    Task<string> GerarPdfParaArquivo(string caminhoXml, string? destino, Verduras? verduras, bool previaInternaNfe = false)
     {
         Action? atraso = SaidaTesteResponsividade is null ? null : () => Thread.Sleep(1200);
-        return Documentos.GerarPdfAsync(caminhoXml, destino, verduras, atraso);
+        return Documentos.GerarPdfAsync(caminhoXml, destino, verduras, atraso, previaInternaNfe);
     }
 
     async Task DurantePdf(Func<Task> operacao)

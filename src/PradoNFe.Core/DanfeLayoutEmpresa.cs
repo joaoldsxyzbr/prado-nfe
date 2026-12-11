@@ -11,6 +11,18 @@ public static class DanfeLayoutEmpresa
     static readonly decimal[] Larguras = { 55m, 222m, 38m, 26m, 23m, 22m, 44m, 45m, 39m, 49m, 49m, 46m, 45m, 20.78m, 20.79m };
     const string LarguraUsavel = "744.57";
 
+    // FastReport e seu script ainda encontram o nome original da banda, mas não a imprimem.
+    public static void AplicarPreviaInterna(XDocument modelo)
+    {
+        XElement Encontrar(string id) =>
+            modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id)
+            ?? throw new InvalidDataException($"A prévia interna não é compatível com o leiaute DANFE atual ({id}).");
+
+        Encontrar("TransportadorVolumes").SetAttributeValue("Visible", "false");
+        Encontrar("Memo115").SetAttributeValue("Text",
+            "DADOS DOS PRODUTOS / SERVIÇOS   |   PRÉVIA INTERNA — NÃO SUBSTITUI O DANFE COMPLETO");
+    }
+
     public static void Aplicar(XDocument modelo)
     {
         XElement? Objeto(string id) => modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id);

@@ -99,7 +99,7 @@ public sealed class Documentos
     // As duas janelas compartilham os layouts temporários e o renderizador de PDF.
     static readonly SemaphoreSlim FilaPdf = new(1, 1);
 
-    internal static async Task<string> GerarPdfAsync(string caminhoXml, string? destino, Verduras? verduras, Action? antes = null)
+    internal static async Task<string> GerarPdfAsync(string caminhoXml, string? destino, Verduras? verduras, Action? antes = null, bool previaInternaNfe = false)
     {
         await FilaPdf.WaitAsync().ConfigureAwait(false);
         try
@@ -107,20 +107,22 @@ public sealed class Documentos
             return await Task.Run(() =>
             {
                 antes?.Invoke();
-                return GerarPdf(caminhoXml, destino, verduras);
+                return GerarPdf(caminhoXml, destino, verduras, previaInternaNfe);
             }).ConfigureAwait(false);
         }
         finally { FilaPdf.Release(); }
     }
 
     /// <summary>Gera o PDF e devolve o caminho. Se destino for nulo, usa a pasta temporária.</summary>
-    public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null)
+    public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null, bool previaInternaNfe = false)
     {
         var xml = File.ReadAllText(caminhoXml);
         var info = InfoXml.Ler(xml);
         var dir = Path.Combine(Path.GetTempPath(), "PradoNFe");
         Directory.CreateDirectory(dir);
-        var pdf = destino ?? Path.Combine(dir, $"{info.Chave ?? Path.GetFileNameWithoutExtension(caminhoXml)}.pdf");
+        var previa = previaInternaNfe && info.Tipo == TipoDoc.NFe;
+        var sufixo = previa ? "-previa-interna" : "";
+        var pdf = destino ?? Path.Combine(dir, $"{info.Chave ?? Path.GetFileNameWithoutExtension(caminhoXml)}{sufixo}.pdf");
 
         if (info.Tipo == TipoDoc.NFe)
         {
@@ -131,7 +133,7 @@ public sealed class Documentos
             {
                 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
                 var config = new ConfiguracaoDanfeNfe(duasLinhas: true);
-                new DanfeFrNfe(proc, config, "Prado NF-e", Layout("NFeRetrato.frx")).ExportarPdf(pdf);
+                new DanfeFrNfe(proc, config, "Prado NF-e", Layout("NFeRetrato.frx", previa)).ExportarPdf(pdf);
             }
             finally { System.Globalization.CultureInfo.CurrentCulture = cultura; }
         }
@@ -177,9 +179,10 @@ public sealed class Documentos
     }
 
     /// <summary>Extrai o layout .frx embutido para a pasta temporária e devolve o caminho.</summary>
-    static string Layout(string nome)
+    static string Layout(string nome, bool previaInterna = false)
     {
-        var destino = Path.Combine(Path.GetTempPath(), "PradoNFe", "layouts", nome);
+        var arquivo = previaInterna ? "NFeRetrato-PreviaInterna.frx" : nome;
+        var destino = Path.Combine(Path.GetTempPath(), "PradoNFe", "layouts", arquivo);
         Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
         using var src = typeof(Documentos).Assembly.GetManifestResourceStream("frx." + nome)
             ?? throw new InvalidOperationException($"Layout {nome} não encontrado no programa.");
@@ -188,6 +191,7 @@ public sealed class Documentos
 
         var modelo = XDocument.Load(src, LoadOptions.PreserveWhitespace);
         DanfeLayoutEmpresa.Aplicar(modelo);
+        if (previaInterna) DanfeLayoutEmpresa.AplicarPreviaInterna(modelo);
         modelo.Save(dst, SaveOptions.DisableFormatting);
         return destino;
     }
