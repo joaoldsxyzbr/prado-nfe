@@ -369,10 +369,17 @@ public sealed class MainForm : Form
                 {
                     ThreadPool.GetMinThreads(out var workers, out var io);
                     if (workers < 2) ThreadPool.SetMinThreads(2, io);
-                    await Task.WhenAll(alvos.Select((l, i) => Documentos.GerarPdfAsync(l.Caminho,
-                        Path.ChangeExtension(saida, $"lote-{i}.pdf"), _verduras, AtrasoConcorrente)));
-                    arquivosPdfs = Enumerable.Range(0, 2).Count(i =>
-                        new FileInfo(Path.ChangeExtension(saida, $"lote-{i}.pdf")).Length >= 5000);
+                    try
+                    {
+                        await Task.WhenAll(alvos.Select((l, i) => Documentos.GerarPdfAsync(l.Caminho,
+                            Path.ChangeExtension(saida, $"lote-{i}.pdf"), _verduras, AtrasoConcorrente)));
+                        arquivosPdfs = Enumerable.Range(0, 2).Count(i =>
+                            new FileInfo(Path.ChangeExtension(saida, $"lote-{i}.pdf")).Length >= 5000);
+                    }
+                    catch (Exception ex)
+                    {
+                        File.WriteAllText(Path.ChangeExtension(saida, ".erro.log"), ex.ToString());
+                    }
                 }
                 File.WriteAllText(saida, $"{pulsosLista} {_linhas.Count} {pulsosPdf} {bytes} {rebinds} {encontradas} {restauradas} {sobreposicoes} {arquivosPdfs}");
                 Close();
