@@ -11,6 +11,8 @@
     <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
     <!-- .exe portátil: um arquivo só, com o .NET embutido -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- SDK 10.0.405 resolveu 10.0.15 no publish autônomo; use o patch corrigido do advisory. -->
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
