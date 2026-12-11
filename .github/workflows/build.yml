@@ -90,7 +90,10 @@ jobs:
           # 1) DANFE dentro do .exe único (normal e verdureiro)
           foreach ($n in 'nfe-exemplo', 'nfe-verduras') {
             $p = Start-Process publish/PradoNFe.exe -ArgumentList '--danfe-teste', "$PWD/tests/fixtures/$n.xml", "$PWD/captura/danfe-$n.pdf" -PassThru -Wait
-            if (-not (Test-Path "captura/danfe-$n.pdf") -or (Get-Item "captura/danfe-$n.pdf").Length -lt 5000) { throw "DANFE $n não foi gerado (exit $($p.ExitCode))" }
+            if (-not (Test-Path "captura/danfe-$n.pdf") -or (Get-Item "captura/danfe-$n.pdf").Length -lt 5000) {
+              if (Test-Path "captura/danfe-$n.pdf.erro.txt") { Get-Content "captura/danfe-$n.pdf.erro.txt" }
+              throw "DANFE $n não foi gerado (exit $($p.ExitCode))"
+            }
           }
           # PDF de regressão: descrições longas e notas de várias páginas.
           python -m pip install --disable-pip-version-check pypdf==6.4.1
