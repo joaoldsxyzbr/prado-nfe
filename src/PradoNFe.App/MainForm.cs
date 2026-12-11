@@ -111,13 +111,39 @@ public sealed class MainForm : Form
     void MontarTela()
     {
         // Cabeçalho
-        var cab = new Panel { Dock = DockStyle.Top, Height = 88, Padding = new Padding(20, 10, 20, 8) };
+        const int alturaMinimaCabecalho = 88;
+        var cab = new Panel { Dock = DockStyle.Top, Height = alturaMinimaCabecalho, Padding = new Padding(20, 10, 20, 8) };
         var empresa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj, lbPasta });
         var botoesCab = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
         botoesCab.Controls.AddRange(new Control[] { btNavegarTela, btTema, btConfig });
         cab.Controls.Add(empresa);
         cab.Controls.Add(botoesCab);
+        var ajustandoCabecalho = false;
+        void AjustarCabecalho()
+        {
+            if (ajustandoCabecalho) return;
+            ajustandoCabecalho = true;
+            try
+            {
+                var larguraTexto = cab.ClientSize.Width - cab.Padding.Horizontal - botoesCab.PreferredSize.Width - 8;
+                foreach (Control rotulo in empresa.Controls)
+                {
+                    var limite = new Size(Math.Max(1, larguraTexto - rotulo.Margin.Horizontal), 0);
+                    if (rotulo.MaximumSize != limite) rotulo.MaximumSize = limite;
+                }
+
+                // A área fixa de 88 px pode cortar a terceira linha quando a fonte cresce.
+                var conteudo = Math.Max(empresa.PreferredSize.Height, botoesCab.PreferredSize.Height);
+                var altura = Math.Max(alturaMinimaCabecalho, conteudo + cab.Padding.Vertical);
+                if (cab.Height != altura) cab.Height = altura;
+            }
+            finally { ajustandoCabecalho = false; }
+        }
+        cab.Layout += (_, _) => AjustarCabecalho();
+        empresa.Layout += (_, _) => AjustarCabecalho();
+        botoesCab.Layout += (_, _) => AjustarCabecalho();
+        AjustarCabecalho();
 
         // Bloco da chave (destaque)
         var blocoChave = new Panel { Dock = DockStyle.Top, Height = 148, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
@@ -347,6 +373,15 @@ public sealed class MainForm : Form
     internal string? SaidaTesteResponsividade { get; init; }
     internal string? SaidaTesteConsulta { get; init; }
 
+    static bool VisivelPorInteiro(Control controle)
+    {
+        if (!controle.Visible || controle.Width <= 0 || controle.Height <= 0) return false;
+        var retangulo = controle.RectangleToScreen(controle.ClientRectangle);
+        for (var pai = controle.Parent; pai is not null; pai = pai.Parent)
+            if (!pai.RectangleToScreen(pai.ClientRectangle).Contains(retangulo)) return false;
+        return true;
+    }
+
     async Task Iniciar()
     {
         if (Demo is { } d)
@@ -366,31 +401,63 @@ public sealed class MainForm : Form
             MostrarPasta();
             if (SaidaTesteConsulta is { } saidaConsulta)
             {
-                var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
-                var chaves = new[] {
-                    "35261211222333000181550010000012341000012349",
-                    "35261211222333000181550010000012351000012354",
-                };
-                txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
-                await BaixarChave();
-                var resumoConsulta = lbChaveStatus.Text;
-                gridConsulta.ClearSelection();
-                gridConsulta.Rows[1].Selected = true;
-                var chavePortal = ChavePortalDaConsulta() == chaves[1];
-                var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
-                    && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
-                await NavegarParaNotas(true);
-                var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 3;
-                await NavegarParaNotas(false);
-                var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
-                if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
-                var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
-                    bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
-                txChave.Text = "35261211222333000181550010000012361000012360";
-                await BaixarChave();
-                var soConferencia = _linhas.Any(l => l.Chave == "35261211222333000181550010000012361000012360" && l.Situacao == CopiaPortal.Situacao)
-                    && gridConsulta.Rows[0].Tag is LinhaConsulta { Arquivo: null } && !btXmlConsulta.Enabled;
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\nPortal separado do XML de consulta: {soConferencia}");
+                try
+                {
+                    var consultaIniciaLimpa = !btBuscar.Visible && !cbPeriodo.Visible;
+                    var chaves = new[] {
+                        "35261211222333000181550010000012341000012349",
+                        "35261211222333000181550010000012351000012354",
+                    };
+                    txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
+                    await BaixarChave();
+                    var resumoConsulta = lbChaveStatus.Text;
+                    gridConsulta.ClearSelection();
+                    gridConsulta.Rows[1].Selected = true;
+                    var chavePortal = ChavePortalDaConsulta() == chaves[1];
+                    var pastaConsulta = new List<string>();
+                    var rotulos = new[] { lbEmpresa, lbCnpj, lbPasta };
+                    var pontos = rotulos.Select(c => c.Font.SizeInPoints).ToArray();
+                    var comandos = new Control[] { txChave, btChave, btPortal, btNavegarTela, btTema, btConfig, btDanfeConsulta, btPastaConsulta, btXmlConsulta, btPdfConsulta };
+                    foreach (var (largura, altura, escala) in new[] { (930, 600, 1f), (930, 600, 1.25f), (900, 560, 1.5f) })
+                    {
+                        Size = new Size(largura, altura);
+                        // Fontes usadas pelos controles até o fechamento imediato desta instância de teste.
+                        for (var i = 0; i < rotulos.Length; i++)
+                            rotulos[i].Font = new Font(i == 0 ? "Segoe UI Semibold" : "Segoe UI", pontos[i] * escala);
+                        await Task.Yield();
+                        var pasta = VisivelPorInteiro(lbPasta);
+                        var inicioBotoes = btNavegarTela.RectangleToScreen(btNavegarTela.ClientRectangle).Left;
+                        var semSobreposicao = rotulos.All(r => r.RectangleToScreen(r.ClientRectangle).Right <= inicioBotoes);
+                        var dentro = lbPasta.RectangleToScreen(lbPasta.ClientRectangle);
+                        var limite = lbPasta.Parent!.RectangleToScreen(lbPasta.Parent.ClientRectangle);
+                        pastaConsulta.Add($"{largura}x{altura} texto {escala:0.##}x: cabeçalho={rotulos.All(VisivelPorInteiro)} comandos={comandos.All(VisivelPorInteiro)} link={pasta} semSobreposicao={semSobreposicao} linkY={dentro.Bottom} areaY={limite.Bottom} dpi={DeviceDpi}");
+                        if (DemoEscuro && escala > 1f)
+                        {
+                            try
+                            {
+                                using var imagem = new Bitmap(Width, Height);
+                                DrawToBitmap(imagem, new Rectangle(Point.Empty, Size));
+                                imagem.Save(Path.ChangeExtension(saidaConsulta, $"{escala * 100:0}.png"), System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            catch (Exception ex) { pastaConsulta.Add($"Renderização do teste: {ex}"); }
+                        }
+                    }
+                    var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
+                        && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
+                    await NavegarParaNotas(true);
+                    var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 3;
+                    await NavegarParaNotas(false);
+                    var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
+                    if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
+                    var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
+                        bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
+                    txChave.Text = "35261211222333000181550010000012361000012360";
+                    await BaixarChave();
+                    var soConferencia = _linhas.Any(l => l.Chave == "35261211222333000181550010000012361000012360" && l.Situacao == CopiaPortal.Situacao)
+                        && gridConsulta.Rows[0].Tag is LinhaConsulta { Arquivo: null } && !btXmlConsulta.Enabled;
+                    File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\nPortal separado do XML de consulta: {soConferencia}\n{string.Join(Environment.NewLine, pastaConsulta)}");
+                }
+                catch (Exception ex) { File.WriteAllText(saidaConsulta, ex.ToString()); }
                 Close();
                 return;
             }
