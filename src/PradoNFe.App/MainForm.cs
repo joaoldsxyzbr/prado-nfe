@@ -380,13 +380,17 @@ public sealed class MainForm : Form
                 var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
                     && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
                 await NavegarParaNotas(true);
-                var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 2;
+                var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 3;
                 await NavegarParaNotas(false);
                 var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
                 if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
                 var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
                     bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}");
+                txChave.Text = "35261211222333000181550010000012361000012360";
+                await BaixarChave();
+                var soConferencia = _linhas.Any(l => l.Chave == "35261211222333000181550010000012361000012360" && l.Situacao == CopiaPortal.Situacao)
+                    && gridConsulta.Rows[0].Tag is LinhaConsulta { Arquivo: null } && !btXmlConsulta.Enabled;
+                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}\nPortal usa a segunda chave selecionada: {chavePortal}\nPortal separado do XML de consulta: {soConferencia}");
                 Close();
                 return;
             }
@@ -675,7 +679,8 @@ public sealed class MainForm : Form
                         else if (Preparar(silencioso: true) is { } p)
                         {
                             var (s, arm, filiais) = p;
-                            var lote = new LoteChaves(s, arm, filiais.Select(e => (e.Cnpj, e.Uf)).ToList());
+                            var lote = new LoteChaves(s, arm, filiais.Select(e => (e.Cnpj, e.Uf)).ToList(),
+                                cienciaAutomatica: _cfg.CienciaAutomatica);
                             var prog = new Progress<LinhaConsulta>(MostrarLinha);
                             await Task.Run(() => lote.Executar(pendentes,
                                 it => ((IProgress<LinhaConsulta>)prog).Report(Resumo(it)), cancelar.Token));
@@ -820,9 +825,11 @@ public sealed class MainForm : Form
 
     void AtualizarAcoesConsulta()
     {
-        var quantidade = gridConsulta.SelectedRows.Cast<DataGridViewRow>()
-            .Count(r => r.Tag is LinhaConsulta { Arquivo: not null });
-        btDanfeConsulta.Enabled = btXmlConsulta.Enabled = btPdfConsulta.Enabled = quantidade > 0;
+        var selecao = XmlsSelecionadosConsulta();
+        var quantidade = selecao.Count;
+        var exportaveis = selecao.Count(l => l.Situacao != CopiaPortal.Situacao);
+        btXmlConsulta.Enabled = btPdfConsulta.Enabled = exportaveis > 0;
+        btDanfeConsulta.Enabled = quantidade == 1 ? PodeAbrirPrevia(selecao[0]) : exportaveis > 0;
         btPastaConsulta.Enabled = quantidade == 1;
         btDanfeConsulta.Text = quantidade > 1 ? "Gerar PDFs" : "Abrir DANFE";
         btPdfConsulta.Text = quantidade > 1 ? "Salvar PDFs em lote" : "Salvar PDF como...";
@@ -848,15 +855,15 @@ public sealed class MainForm : Form
         if (!vendoNotas)
         {
             var linha = gridConsulta.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => Equals(r.Cells[0].Value, chave));
-            if (linha is not null)
+            if (linha is not null && (linha.Tag as LinhaConsulta)?.Arquivo is null)
             {
-                linha.Tag = new LinhaConsulta(chave, "XML salvo pelo Portal", xml);
-                linha.Cells[1].Value = "XML salvo pelo Portal";
-                var completos = gridConsulta.Rows.Cast<DataGridViewRow>().Count(r => r.Tag is LinhaConsulta { Arquivo: not null });
-                lbConsultaResumo.Text = $"{completos} de {gridConsulta.Rows.Count} com XML";
+                linha.Tag = new LinhaConsulta(chave, "Portal · só conferência", xml);
+                linha.Cells[1].Value = "Portal · só conferência";
+                var completos = gridConsulta.Rows.Cast<DataGridViewRow>().Count(r => r.Tag is LinhaConsulta { Arquivo: { } a } && !CopiaPortal.CaminhoDeConferencia(a));
+                lbConsultaResumo.Text = $"{completos} de {gridConsulta.Rows.Count} com XML completo";
                 AtualizarAcoesConsulta();
             }
-            else ChaveResultado("XML salvo a partir do portal.", xml);
+            else if (linha is null) ChaveResultado("Cópia de conferência salva pelo Portal.", xml);
         }
         notasCarregadas = false;
         if (vendoNotas) await RecarregarLista();
@@ -1000,15 +1007,15 @@ public sealed class MainForm : Form
             btXml.Enabled = btCopiar.Enabled = true;
             btCopiar.Text = $"Copiar {sel.Count} chaves";
             btSalvarXml.Text = $"Exportar {sel.Count} XMLs";
-            btSalvarXml.Enabled = true;
+            btSalvarXml.Enabled = sel.Any(x => x.Situacao != CopiaPortal.Situacao);
             return;
         }
-        btDanfe.Enabled = l?.Situacao == "XML completo";
+        btDanfe.Enabled = l is not null && PodeAbrirPrevia(l);
         btXml.Enabled = btCopiar.Enabled = l is not null;
         btDanfe.Text = l?.Tipo == "CTe" ? "Ver DACTE" : "Ver DANFE";
         btCopiar.Text = "Copiar chave";
         btSalvarXml.Text = "Salvar XML como...";
-        btSalvarXml.Enabled = l is not null;
+        btSalvarXml.Enabled = l is not null && l.Situacao != CopiaPortal.Situacao;
     }
 
     async Task VerDanfe()
@@ -1016,7 +1023,7 @@ public sealed class MainForm : Form
         var sel = Selecionadas();
         if (sel.Count > 1) { await GerarVarios(sel); return; }
         if (Selecionada() is not { } l) return;
-        if (l.Situacao != "XML completo")
+        if (!PodeAbrirPrevia(l))
         {
             Status("Essa nota ainda está só como resumo. O DANFE fica disponível quando o XML completo chegar.", Tema.Alerta);
             return;
@@ -1058,6 +1065,7 @@ public sealed class MainForm : Form
 
     Task AbrirDanfe(string caminhoXml) => DurantePdf(async () =>
     {
+        if (!PodeAbrirPrevia(LinhaDe(caminhoXml))) return;
         Status("Gerando PDF...");
         var pdf = await GerarPdfParaArquivo(caminhoXml, null, _verduras, previaInternaNfe: true);
         if (IsDisposed || Disposing) return;
@@ -1108,7 +1116,10 @@ public sealed class MainForm : Form
     /// <summary>Mostra onde o XML ficou e oferece as ações; não abre nada sozinho.</summary>
     void ChaveResultado(string msg, string caminhoXml)
     {
-        ChaveStatus($"{msg} Salvo na pasta dos XMLs:", Tema.Sucesso);
+        var conferencia = CopiaPortal.CaminhoDeConferencia(caminhoXml);
+        ChaveStatus($"{msg} Salvo na pasta dos XMLs:", conferencia ? Tema.Alerta : Tema.Sucesso);
+        btResXml.Enabled = btResPdf.Enabled = !conferencia;
+        btResDanfe.Enabled = PodeAbrirPrevia(LinhaDe(caminhoXml));
         Log($"XML em {caminhoXml}");
         _ultimoXml = caminhoXml;
         lbCaminho.Text = caminhoXml;
@@ -1121,12 +1132,19 @@ public sealed class MainForm : Form
 
     static void MostrarNaPasta(string arquivo) => Process.Start("explorer.exe", $"/select,\"{arquivo}\"");
 
+    static bool PodeAbrirPrevia(LinhaDoc l) =>
+        l.Situacao == "XML completo" || (l.Situacao == CopiaPortal.Situacao && l.Tipo == "NFe");
+
     LinhaDoc LinhaDe(string caminho) =>
-        _linhas.FirstOrDefault(l => l.Caminho == caminho) ?? new LinhaDoc("", null, null, null, null, null, "XML completo", Path.GetFileNameWithoutExtension(caminho), caminho);
+        _linhas.FirstOrDefault(l => l.Caminho == caminho)
+        ?? new LinhaDoc(caminho.Contains($"{Path.DirectorySeparatorChar}CTe{Path.DirectorySeparatorChar}") ? "CTe" : "NFe",
+            null, null, null, null, null, CopiaPortal.CaminhoDeConferencia(caminho) ? CopiaPortal.Situacao : "XML completo",
+            Path.GetFileNameWithoutExtension(caminho), caminho);
 
     /// <summary>Uma nota: "Salvar como" com nome escolhido. Várias: copia para uma pasta escolhida.</summary>
     void SalvarXmls(List<LinhaDoc> notas)
     {
+        notas = notas.Where(l => l.Situacao != CopiaPortal.Situacao).ToList();
         if (notas.Count == 0) return;
         if (notas.Count == 1)
         {
@@ -1151,6 +1169,7 @@ public sealed class MainForm : Form
 
     Task SalvarPdf(string caminhoXml) => DurantePdf(async () =>
     {
+        if (LinhaDe(caminhoXml).Situacao == CopiaPortal.Situacao) return;
         using var dlg = new SaveFileDialog { FileName = Path.GetFileNameWithoutExtension(caminhoXml) + ".pdf", Filter = "PDF (*.pdf)|*.pdf", Title = "Salvar DANFE em PDF" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         var destino = dlg.FileName;

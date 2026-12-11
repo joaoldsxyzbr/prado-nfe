@@ -8,7 +8,7 @@ namespace PradoNFe.App;
 /// Fallback pelo portal da SEFAZ, num navegador embutido (Edge/WebView2).
 /// O certificado é escolhido automaticamente no repositório do Windows (a chave nunca sai de lá).
 /// O captcha é resolvido pela pessoa. Quando o portal entrega o XML ("Download do documento"),
-/// o arquivo é capturado e salvo na pasta de XMLs como os demais.
+/// o arquivo fica em uma área separada de conferência.
 /// </summary>
 public sealed class PortalForm : Form
 {
@@ -24,7 +24,7 @@ public sealed class PortalForm : Form
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
     readonly Label lbStatus = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Tag = Tema.PapelFixo };
 
-    /// <summary>XML completo salvo nesta janela (para a tela principal abrir o DANFE).</summary>
+    /// <summary>Cópia de conferência salva nesta janela.</summary>
     public string? Salvo { get; private set; }
 
     public PortalForm(string thumbprint, Armazenamento arm, List<Empresa> empresas, string? chave)
@@ -142,40 +142,50 @@ public sealed class PortalForm : Form
     {
         try
         {
-            var xml = File.ReadAllText(arquivo);
-            InfoXml info;
-            try { info = InfoXml.Ler(xml); }
-            catch
+            if (new FileInfo(arquivo).Length > CopiaPortal.LimiteBytes)
+                throw new InvalidDataException("Arquivo do Portal acima do limite.");
+            var copia = CopiaPortal.Ler(File.ReadAllBytes(arquivo), _chave);
+            var candidatas = copia.Candidatas(_empresas.Select(e => e.Cnpj));
+            var empresa = candidatas.Count == 1 ? _empresas.First(e => e.Cnpj == candidatas[0]) : EscolherEmpresa(candidatas);
+            if (empresa is null)
             {
-                Status("O portal não entregou um XML de nota. Nada foi importado.", Tema.Alerta);
+                Status("Nenhuma filial confirmada. A cópia não foi importada.", Tema.Alerta);
                 return;
             }
-            if (info.Categoria != CategoriaDoc.Completo || info.Chave is null)
-            {
-                Status("O arquivo baixado não é o XML completo da nota.", Tema.Alerta);
-                return;
-            }
-            if (!PortalConsulta.ChaveConfere(_chave, info.Chave))
-            {
-                Status("O XML baixado não corresponde à chave selecionada. Não foi importado.", Tema.Alerta);
-                return;
-            }
-            // Guarda na pasta da empresa que aparece no XML (destinatário, transportador...), ou na primeira.
-            var emp = _empresas.FirstOrDefault(x => xml.Contains($">{x.Cnpj}<", StringComparison.Ordinal)) ?? _empresas.FirstOrDefault();
-            if (emp is null) { Status("Nenhuma empresa configurada.", Tema.Erro); return; }
 
-            var r = _arm.Salvar(emp.Cnpj, info.Tipo, new DocDistribuido(0, "portal", xml));
-            Salvo = r.Caminho;
-            var assinado = xml.Contains("<Signature", StringComparison.Ordinal);
-            _arm.Log($"Portal: {info.Chave} salvo em {r.Caminho}{(assinado ? "" : " (sem assinatura)")}");
-            if (r.Novo && !assinado) File.AppendAllText(Documentos.ArquivoPortal(_arm.Raiz), info.Chave + Environment.NewLine);
-            Status(!r.Novo ? "Essa nota já estava salva (mantive o XML original). Pode fechar para ver o DANFE."
-                : assinado ? "XML salvo. Pode fechar esta janela para ver o DANFE."
-                : "XML salvo, mas sem a assinatura digital (versão do portal). Serve para conferir; para escriturar, prefira o XML da SEFAZ.",
-                assinado || !r.Novo ? Tema.Sucesso : Tema.Alerta);
+            Salvo = copia.Salvar(_arm, empresa.Cnpj);
+            _arm.Log($"Portal: {copia.Info.Chave} guardada para conferência em {Salvo}");
+            Status("Cópia de conferência salva. Não substitui o XML fiscal da SEFAZ.", Tema.Alerta);
         }
         catch (Exception ex) { Status($"Erro ao salvar o XML: {ex.Message}", Tema.Erro); }
         finally { try { File.Delete(arquivo); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    }
+
+    Empresa? EscolherEmpresa(IReadOnlyList<string> candidatas)
+    {
+        var permitidas = _empresas.Where(e => candidatas.Count == 0 || candidatas.Contains(e.Cnpj)).ToList();
+        if (permitidas.Count == 0) return null;
+        using var escolha = new Form
+        {
+            Text = "Escolher filial para conferência", StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(470, 150), FormBorderStyle = FormBorderStyle.FixedDialog,
+            MinimizeBox = false, MaximizeBox = false, Padding = new Padding(12), Font = Tema.Fonte
+        };
+        using var lista = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
+        lista.Items.AddRange(permitidas.Select(e => (object)e.Rotulo).ToArray());
+        using var aviso = new Label
+        {
+            Text = "O XML não identifica uma única filial. Escolha onde guardar a cópia.",
+            Dock = DockStyle.Top, Height = 35
+        };
+        using var botoes = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft };
+        using var cancelar = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, AutoSize = true };
+        using var salvar = new Button { Text = "Guardar cópia", DialogResult = DialogResult.OK, Enabled = false, AutoSize = true };
+        lista.SelectedIndexChanged += (_, _) => salvar.Enabled = lista.SelectedIndex >= 0;
+        botoes.Controls.AddRange(new Control[] { cancelar, salvar });
+        escolha.Controls.AddRange(new Control[] { lista, aviso, botoes });
+        escolha.CancelButton = cancelar;
+        return escolha.ShowDialog(this) == DialogResult.OK && lista.SelectedIndex >= 0 ? permitidas[lista.SelectedIndex] : null;
     }
 
     void Status(string msg, Color cor)

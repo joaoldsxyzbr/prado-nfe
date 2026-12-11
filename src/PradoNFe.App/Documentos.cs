@@ -28,12 +28,9 @@ public sealed class Documentos
 
     HashSet<string> _portal = new();
 
-    /// <summary>Chaves salvas pelo portal sem assinatura (lista em _prado/portal.txt).</summary>
-    public static string ArquivoPortal(string raiz) => Path.Combine(raiz, "_prado", "portal.txt");
-
     public List<LinhaDoc> Listar(string raiz, string cnpj)
     {
-        var portal = File.Exists(ArquivoPortal(raiz)) ? File.ReadAllLines(ArquivoPortal(raiz)).Select(l => l.Trim()).Where(l => l.Length == 44).ToHashSet() : new();
+        var portal = Armazenamento.LerMarcacoesPortalLegado(raiz);
         if (!portal.SetEquals(_portal)) { _portal = portal; _cache.Clear(); }
         var linhas = new List<LinhaDoc>();
         foreach (var tipo in new[] { "NFe", "CTe" })
@@ -45,7 +42,22 @@ public sealed class Documentos
             foreach (var mes in Directory.EnumerateDirectories(dir))
             {
                 foreach (var arq in Directory.EnumerateFiles(mes, "*.xml"))
-                    if (Ler(arq, tipo, "XML completo") is { } l) { linhas.Add(l); if (l.Chave is not null) completos.Add(l.Chave); }
+                {
+                    var situacao = _portal.Contains(Path.GetFileNameWithoutExtension(arq)) ? CopiaPortal.Situacao : "XML completo";
+                    if (Ler(arq, tipo, situacao) is { } l)
+                    {
+                        linhas.Add(l);
+                        if (l.Chave is not null && situacao == "XML completo") completos.Add(l.Chave);
+                    }
+                }
+                var sefaz = Path.Combine(mes, Armazenamento.PastaSefaz);
+                if (Directory.Exists(sefaz))
+                    foreach (var arq in Directory.EnumerateFiles(sefaz, "*.xml"))
+                        if (Ler(arq, tipo, "XML completo") is { } l) { linhas.Add(l); if (l.Chave is not null) completos.Add(l.Chave); }
+                var conferencia = Path.Combine(mes, CopiaPortal.Pasta);
+                if (Directory.Exists(conferencia))
+                    foreach (var arq in Directory.EnumerateFiles(conferencia, "*.xml"))
+                        if (Ler(arq, tipo, CopiaPortal.Situacao) is { } l) linhas.Add(l);
             }
             foreach (var mes in Directory.EnumerateDirectories(dir))
             {
@@ -72,9 +84,8 @@ public sealed class Documentos
             if (_verduras is not null && tipo == "NFe" && situacao == "XML completo"
                 && ResumoVerduras(doc, _verduras) is { } rv)
                 obs = rv.NaoMapeados == 0 ? $"Verduras {rv.Mapeados}/{rv.Total}" : $"Verduras {rv.Mapeados}/{rv.Total} (falta código)";
-            // Baixado pelo portal sem a assinatura original: serve para conferir, não para escriturar.
-            if (situacao == "XML completo" && i.Chave is not null && _portal.Contains(i.Chave))
-                obs = obs is null ? "Via portal (sem assinatura)" : obs + " · via portal";
+            if (situacao == CopiaPortal.Situacao)
+                obs = "Cópia de conferência, não substitui o XML fiscal";
             var l = new LinhaDoc(tipo, i.Data?.LocalDateTime, i.Numero, i.Emitente, i.CnpjEmitente, i.Valor, sit, i.Chave, arq, obs);
             _cache[arq] = (mtime, l);
             return l;

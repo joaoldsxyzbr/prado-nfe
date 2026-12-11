@@ -13,6 +13,7 @@ public sealed class LoteForm : Form
     readonly List<Empresa> _empresas;
     readonly Verduras? _verduras;
     readonly CotaChave _cota;
+    readonly bool _cienciaAutomatica;
     readonly List<ItemLote> _itens = new();
     CancellationTokenSource? _cts;
     bool _gerandoPdfs;
@@ -31,9 +32,10 @@ public sealed class LoteForm : Form
     readonly DataGridView grid = new();
     readonly Label lbResumo = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(8, 9, 0, 0) };
 
-    public LoteForm(Sincronizador s, Armazenamento arm, List<Empresa> empresas, Verduras? verduras, string? inicial)
+    public LoteForm(Sincronizador s, Armazenamento arm, List<Empresa> empresas, Verduras? verduras, string? inicial, bool cienciaAutomatica)
     {
         _s = s; _arm = arm; _empresas = empresas; _verduras = verduras;
+        _cienciaAutomatica = cienciaAutomatica;
         _cota = new CotaChave(arm.PastaInterna);
         Text = "Baixar várias notas pela chave";
         Font = Tema.Fonte;
@@ -174,7 +176,7 @@ public sealed class LoteForm : Form
         _cts = new CancellationTokenSource();
         btBaixar.Enabled = false; btParar.Enabled = true; btPdfs.Enabled = false; txChaves.ReadOnly = true;
         UseWaitCursor = true;
-        var lote = new LoteChaves(_s, _arm, _empresas.Select(e => (e.Cnpj, e.Uf)).ToList(), cota: _cota);
+        var lote = new LoteChaves(_s, _arm, _empresas.Select(e => (e.Cnpj, e.Uf)).ToList(), cota: _cota, cienciaAutomatica: _cienciaAutomatica);
         var ui = SynchronizationContext.Current;
         try
         {

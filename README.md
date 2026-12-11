@@ -45,10 +45,10 @@ No DANFE desses fornecedores, cada item ganha o **código interno da loja** emba
 |---|---|---|
 | 1. NSU | Consulta a Distribuição DF-e (Ambiente Nacional) a partir do último NSU, para NF-e e CT-e. | Automática. |
 | 2. Chave | "Baixar por chave": consulta uma NF-e pela chave de acesso (`consChNFe`). | Só NF-e: a SEFAZ não oferece consulta de CT-e por chave nesse serviço. |
-| 3. Portal | Navegador embutido (Edge/WebView2) no portal nacional, com o certificado do Windows; o captcha é seu. O XML de "Download do documento" é salvo sozinho. | Experimental. Se o XML vier sem assinatura, a lista mostra "Via portal (sem assinatura)": serve para conferir, não para escriturar. CT-e no portal só mostra os dados. |
+| 3. Portal | Navegador embutido (Edge/WebView2) no portal nacional, com o certificado do Windows; o captcha é seu. O XML de "Download do documento" é guardado como cópia de conferência, separado do original. Se a filial não for inequívoca, escolha antes de importar. | Experimental. A pasta `conferencia` não conta como XML fiscal, independentemente de o arquivo conter uma tag de assinatura. O original da SEFAZ continua separado; cópias legadas marcadas não são movidas. CT-e no portal só mostra os dados. |
 
 **Ciência da Operação:** quando a SEFAZ entrega só o resumo de uma NF-e, o programa registra a Ciência da
-Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes. Dá para desligar.
+Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes. Dá para desligar em Configurações, tanto para a busca geral quanto para a consulta por chave.
 
 **Regra anti-656:** quando a SEFAZ responde "nenhum documento" (137) ou o NSU chega ao máximo, o programa
 só consulta de novo depois de 1 hora. Essa espera fica gravada em `estado.json` e é respeitada mesmo se o

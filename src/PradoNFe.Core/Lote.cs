@@ -76,11 +76,14 @@ public sealed class LoteChaves
     readonly Func<TimeSpan, CancellationToken, Task> _esperar;
     readonly TimeSpan _intervalo;
     readonly CotaChave _cota;
+    readonly bool _cienciaAutomatica;
 
     public LoteChaves(Sincronizador s, Armazenamento arm, IReadOnlyList<(string Cnpj, int Uf)> empresas,
-        TimeSpan? intervalo = null, Func<TimeSpan, CancellationToken, Task>? esperar = null, CotaChave? cota = null)
+        TimeSpan? intervalo = null, Func<TimeSpan, CancellationToken, Task>? esperar = null, CotaChave? cota = null,
+        bool cienciaAutomatica = true)
     {
         _s = s; _arm = arm; _empresas = empresas;
+        _cienciaAutomatica = cienciaAutomatica;
         _cota = cota ?? new CotaChave(arm.PastaInterna);
         _intervalo = intervalo ?? IntervaloPadrao;
         _esperar = esperar ?? ((t, ct) => Task.Delay(t, ct));
@@ -138,6 +141,11 @@ public sealed class LoteChaves
                 if (r.Sucesso && r.Completo) { Marcar(it, EstadoItemLote.Baixado, "XML baixado", r.Caminho); break; }
                 if (r.Sucesso)
                 {
+                    if (!_cienciaAutomatica)
+                    {
+                        Marcar(it, EstadoItemLote.SoResumo, "Só resumo; Ciência não enviada (opção desativada).");
+                        break;
+                    }
                     Marcar(it, EstadoItemLote.SoResumo, "Só resumo: registrando ciência...");
                     mudou?.Invoke(it);
                     await Pausa();

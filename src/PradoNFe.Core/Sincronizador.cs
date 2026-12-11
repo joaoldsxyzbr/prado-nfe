@@ -230,9 +230,6 @@ public sealed class Sincronizador
             : new(true, true, "XML completo baixado.", caminho, r.CStat);
     }
 
-    bool JaTemCompleto(string cnpj, DocSalvo resumo)
-    {
-        var info = resumo.Info with { Categoria = CategoriaDoc.Completo, Raiz = "nfeProc" };
-        return File.Exists(_arm.CaminhoPara(cnpj, TipoDoc.NFe, info, new DocDistribuido(0, "", "")));
-    }
+    bool JaTemCompleto(string cnpj, DocSalvo resumo) =>
+        resumo.Info.Chave is { } chave && _arm.ProcurarCompleto(cnpj, chave) is not null;
 }
