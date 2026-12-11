@@ -91,8 +91,10 @@ jobs:
           $dirConsulta = "$PWD/demo-chaves/$cnpj/NFe/2026-12"
           New-Item -ItemType Directory -Force $dirConsulta | Out-Null
           $fixture = Get-Content tests/fixtures/nfe-exemplo.xml -Raw
-          foreach ($chave in @('35261211222333000181550010000012341000012349', '35261211222333000181550010000012351000012354')) {
-            $fixture.Replace('35261211222333000181550010000012341000012345', $chave) |
+          foreach ($chave in @('35261212ABC34501DE35550010000012341000012340', '35261211222333000181550010000012351000012354')) {
+            $xmlDemo = $fixture.Replace('35261211222333000181550010000012341000012345', $chave)
+            if ($chave -match '[A-Z]') { $xmlDemo = $xmlDemo.Replace('<CNPJ>11222333000181</CNPJ>', '<CNPJ>12ABC34501DE35</CNPJ>') }
+            $xmlDemo |
               Set-Content -Encoding utf8 "$dirConsulta/$chave.xml"
           }
           $saidaConsulta = "$PWD/captura/consulta.txt"
