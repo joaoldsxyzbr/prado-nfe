@@ -16,36 +16,40 @@ public sealed class ItemLote
 /// <summary>Chaves de acesso: extração de texto colado e validação do dígito verificador.</summary>
 public static class Chaves
 {
-    /// <summary>
-    /// Acha chaves em qualquer texto colado (uma por linha, separadas por vírgula, com espaços no meio,
-    /// copiadas de planilha...). Só devolve chaves com dígito verificador válido, sem repetir.
-    /// </summary>
+    // NT Conjunta DFe 2025.001: as letras pertencem somente ao corpo do CNPJ.
+    const string Estrutura = "[0-9]{6}[0-9A-Z]{12}[0-9]{26}";
+    static readonly Regex Isolada = new(@"(?<![0-9A-Z])" + Estrutura + @"(?![0-9A-Z])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex Formatada = new(@"(?<![0-9A-Z])(?:[0-9][ .]*){6}(?:[0-9A-Z][ .]*){12}(?:[0-9][ .]*){25}[0-9](?![0-9A-Z])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Extrai chaves válidas na ordem, aceitando espaços e pontos da formatação.</summary>
     public static List<string> Extrair(string texto)
     {
-        var achadas = new List<string>();
-        foreach (var linha in (texto ?? "").Split('\n'))
+        var chaves = new List<string>();
+        foreach (var bloco in Regex.Split(texto ?? "", @"[\r\n,;\t|/]+"))
         {
-            // Junta grupos de dígitos separados só por espaço/ponto (chave formatada "3526 1211 ..."),
-            // mas mantém separados os blocos divididos por vírgula, ponto e vírgula, tab ou barra.
-            foreach (var bloco in Regex.Split(linha, @"[,;\t|/]+"))
+            var compacta = string.Concat(bloco.Where(c => c is not (' ' or '.')));
+            // Mantém suporte legado a várias chaves numéricas coladas sem separador.
+            if (compacta.Length >= 44 && compacta.Length % 44 == 0 && compacta.All(char.IsAsciiDigit))
             {
-                var dig = new string(bloco.Where(char.IsDigit).ToArray());
-                if (dig.Length == 0) continue;
-                if (dig.Length % 44 == 0)
-                {
-                    for (var i = 0; i < dig.Length; i += 44) achadas.Add(dig.Substring(i, 44));
-                    continue;
-                }
-                foreach (Match m in Regex.Matches(bloco, @"(?<!\d)\d{44}(?!\d)")) achadas.Add(m.Value);
+                for (var i = 0; i < compacta.Length; i += 44) chaves.Add(compacta.Substring(i, 44));
+                continue;
             }
+
+            var candidatos = Isolada.Matches(bloco).Cast<Match>()
+                .Concat(Formatada.Matches(bloco).Cast<Match>()).OrderBy(m => m.Index);
+            foreach (var m in candidatos)
+                chaves.Add(string.Concat(m.Value.Where(c => c is not (' ' or '.'))).ToUpperInvariant());
         }
-        return achadas.Where(Valida).Distinct().ToList();
+
+        return chaves.Where(Valida).Distinct().ToList();
     }
 
-    /// <summary>Dígito verificador (módulo 11, pesos 2..9) da chave de NF-e/CT-e.</summary>
+    /// <summary>Dígito verificador módulo 11 (2..9) sobre os valores ASCII menos 48.</summary>
     public static bool Valida(string chave)
     {
-        if (chave.Length != 44 || !chave.All(char.IsDigit)) return false;
+        if (chave is null || !Regex.IsMatch(chave, @"\A" + Estrutura + @"\z")) return false;
         int soma = 0, peso = 2;
         for (var i = 42; i >= 0; i--)
         {
@@ -56,6 +60,8 @@ public static class Chaves
         var dv = resto < 2 ? 0 : 11 - resto;
         return dv == chave[43] - '0';
     }
+
+    public static bool EhAlfanumerica(string chave) => chave.Any(char.IsAsciiLetter);
 
     public static string Modelo(string chave) => chave.Substring(20, 2);
     public static bool EhCTe(string chave) => Modelo(chave) is "57" or "67";
@@ -114,6 +120,12 @@ public sealed class LoteChaves
             if (_empresas.Select(e => _arm.ProcurarCompleto(e.Cnpj, it.Chave)).FirstOrDefault(c => c is not null) is { } local)
             {
                 Marcar(it, EstadoItemLote.JaTinha, "Já estava baixada", local); mudou?.Invoke(it); continue;
+            }
+            if (Chaves.EhAlfanumerica(it.Chave))
+            {
+                Marcar(it, EstadoItemLote.Ignorado, "Chave alfanumérica: consulta disponível apenas em arquivos locais nesta versão");
+                mudou?.Invoke(it);
+                continue;
             }
             if (Chaves.EhCTe(it.Chave))
             {
