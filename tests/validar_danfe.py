@@ -12,6 +12,12 @@ def preparar(origem, destino):
     prefixo = "{" + ns + "}"
     dados = doc.find(f".//{prefixo}infNFe")
     assert dados is not None
+    dados.find(f"{prefixo}emit/{prefixo}xNome").text = (
+        "FORNECEDOR DEMONSTRACAO DE HORTIFRUTI E DISTRIBUICAO LTDA"
+    )
+    dados.find(f"{prefixo}dest/{prefixo}xNome").text = (
+        "REDE DEMONSTRACAO DE SUPERMERCADOS E DISTRIBUICAO REGIONAL LTDA"
+    )
     item = dados.find(prefixo + "det")
     assert item is not None
     posicao = list(dados).index(item)

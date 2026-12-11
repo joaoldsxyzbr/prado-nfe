@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe]
+    branches: [main, fix/interface-responsiva, experiencia/consulta-unificada, fix/portal-e-danfe, design/danfe-empresa]
     tags: ['v*']
   pull_request:
   workflow_dispatch:

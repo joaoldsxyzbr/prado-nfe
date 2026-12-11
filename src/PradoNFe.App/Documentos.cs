@@ -186,22 +186,8 @@ public sealed class Documentos
         using var dst = File.Create(destino);
         if (nome != "NFeRetrato.frx") { src.CopyTo(dst); return destino; }
 
-        // Mantém o leiaute fiscal embutido e ajusta só a apresentação da tabela de produtos.
         var modelo = XDocument.Load(src, LoadOptions.PreserveWhitespace);
-        XElement? Objeto(string id) => modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id);
-        foreach (var id in new[] { "DadosProdutos", "prodTable", "prodRow" })
-            Objeto(id)?.SetAttributeValue("Height", "16.0");
-        Objeto("prodRow")?.SetAttributeValue("AutoSize", "true");
-        Objeto("DadosProdutosHeader")?.SetAttributeValue("RepeatOnEveryPage", "true");
-        foreach (var id in new[] { "prodCodigoCell", "prodNomeCell" })
-        {
-            var celula = Objeto(id);
-            celula?.SetAttributeValue("Font", "Times New Roman, 7pt");
-            celula?.SetAttributeValue("Padding", "2, 2, 2, 2");
-            celula?.SetAttributeValue("WordWrap", "true");
-            celula?.SetAttributeValue("VertAlign", "Top");
-        }
-        Objeto("prodNomeCell")?.SetAttributeValue("HorzAlign", "Left");
+        DanfeLayoutEmpresa.Aplicar(modelo);
         modelo.Save(dst, SaveOptions.DisableFormatting);
         return destino;
     }
