@@ -40,8 +40,19 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
 
             // Índice apenas de topologia, nunca de conteúdo/caminho ausente.
             // Implementação em testes até haver evidência de ganho defensável.
+            const string ChavePortal = "35181211222333000181550010099912341000012349";
+            const string ChaveMovida = "35181211222333000181550010099912351000012347";
+            Directory.CreateDirectory(arm.PastaInterna);
+            File.WriteAllText(Path.Combine(arm.PastaInterna, "portal.txt"), ChavePortal);
+            var mesLegado = Path.Combine(raiz, empresas[0], "NFe", "2018-01");
+            var cesta = Path.Combine(mesLegado, Armazenamento.PastaSefaz);
+            Directory.CreateDirectory(cesta);
+            var legado = Path.Combine(mesLegado, ChavePortal + ".xml");
+            File.WriteAllText(legado, "cópia Portal");
+            var cte = Path.Combine(raiz, empresas[0], "CTe", "deslocado", ChaveMovida + ".xml");
+            File.WriteAllText(cte, "antes");
             var marcacoes = Armazenamento.LerMarcacoesPortalLegado(raiz);
-            List<string?> IndiceVivo(string[] termos, CancellationToken ct = default)
+            List<string?> IndiceVivo(string[] termos, CancellationToken ct = default, Action<int>? antesDaChave = null)
             {
                 if (termos.Length == 1) return Original(termos, ct);
                 var dirs = new Dictionary<string, (DateTime Modificacao, string[] Meses)>();
@@ -49,6 +60,7 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
                 foreach (var chave in termos)
                 {
                     if (ct.IsCancellationRequested) break;
+                    antesDaChave?.Invoke(resultado.Count);
                     string? achado = null;
                     foreach (var cnpj in empresas)
                     {
@@ -82,6 +94,27 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
                 }
                 return resultado;
             }
+
+            var originalNovo = Path.Combine(cesta, ChavePortal + ".xml");
+            var mesNovo = Path.Combine(raiz, empresas[0], "NFe", "deslocado-novo");
+            var movido = Path.Combine(mesNovo, ChaveMovida + ".xml");
+            DateTime antes = Directory.GetLastWriteTimeUtc(Path.GetDirectoryName(mesNovo)!);
+            var resultadosVivos = IndiceVivo([ChavePortal, ChavePortal, ChaveMovida, ChaveMovida], antesDaChave: posicao =>
+            {
+                if (posicao == 1) File.WriteAllText(originalNovo, "original fiscal chegou");
+                if (posicao == 3)
+                {
+                    Directory.CreateDirectory(mesNovo);
+                    File.WriteAllText(movido, "caminho novo preferencial");
+                }
+            });
+            Assert.Equal(new[] { null, originalNovo, cte, movido }, resultadosVivos);
+            Assert.True(Directory.GetLastWriteTimeUtc(Path.GetDirectoryName(mesNovo)!) >= antes);
+            Assert.Equal("cópia Portal", File.ReadAllText(legado));
+            File.Delete(legado);
+            File.Delete(originalNovo);
+            File.Delete(cte);
+            Directory.Delete(mesNovo, true);
 
             string[] pequeno = [chaves[0]];
             var grande = Enumerable.Range(0, 249).Select(i => chaves[(i * 197) % chaves.Count]).Append(new string('9', 44)).ToArray();
