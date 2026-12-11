@@ -54,6 +54,8 @@ public sealed class MainForm : Form
     bool vendoNotas, notasCarregadas, consultaTemResultados;
     readonly Button btDanfeConsulta = Tema.BotaoSecundario("Abrir DANFE");
     readonly Button btXmlConsulta = Tema.BotaoSecundario("Salvar XML");
+    readonly Button btPastaConsulta = Tema.BotaoSecundario("Abrir pasta");
+    readonly Button btPdfConsulta = Tema.BotaoSecundario("Salvar PDF como...");
     readonly Button btPararConsulta = Tema.BotaoSecundario("Parar");
     readonly Label lbConsultaResumo = Tema.Suave();
     Panel? acoesDasNotas;
@@ -118,7 +120,7 @@ public sealed class MainForm : Form
         cab.Controls.Add(botoesCab);
 
         // Bloco da chave (destaque)
-        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 176, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
+        var blocoChave = new Panel { Dock = DockStyle.Top, Height = 148, Padding = new Padding(20, 12, 20, 8), Tag = Tema.PapelBarra };
         var fluxoChave = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Tag = Tema.PapelBarra };
         var linhaChave = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Tag = Tema.PapelBarra };
         txChave.Margin = new Padding(0, 0, 8, 0);
@@ -372,12 +374,16 @@ public sealed class MainForm : Form
                 txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
                 await BaixarChave();
                 var resumoConsulta = lbChaveStatus.Text;
-                var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled;
+                var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled
+                    && btPastaConsulta.Enabled && btPdfConsulta.Enabled;
                 await NavegarParaNotas(true);
                 var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 2;
                 await NavegarParaNotas(false);
                 var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
-                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}");
+                if (_linhas.FirstOrDefault() is { } exemplo) ChaveResultado("XML de demonstração", exemplo.Caminho);
+                var acoesInteiras = blocoDeChaves is { } bloco && btResPdf.Visible &&
+                    bloco.RectangleToScreen(bloco.ClientRectangle).Contains(btResPdf.RectangleToScreen(btResPdf.ClientRectangle));
+                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}\nAções de XML visíveis por inteiro: {acoesInteiras}");
                 Close();
                 return;
             }
@@ -731,7 +737,7 @@ public sealed class MainForm : Form
                 await AbrirDanfe(arquivo);
         };
         var barra = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, WrapContents = false };
-        barra.Controls.AddRange(new Control[] { btDanfeConsulta, btXmlConsulta, btPararConsulta, lbConsultaResumo });
+        barra.Controls.AddRange(new Control[] { btDanfeConsulta, btPastaConsulta, btXmlConsulta, btPdfConsulta, btPararConsulta, lbConsultaResumo });
         painelConsulta.Controls.Add(gridConsulta);
         painelConsulta.Controls.Add(barra);
         btPararConsulta.Click += (_, _) =>
@@ -747,6 +753,17 @@ public sealed class MainForm : Form
             else if (sel.Count > 1) await GerarVarios(sel);
         };
         btXmlConsulta.Click += (_, _) => SalvarXmls(XmlsSelecionadosConsulta());
+        btPastaConsulta.Click += (_, _) =>
+        {
+            var sel = XmlsSelecionadosConsulta();
+            if (sel.Count == 1) MostrarNaPasta(sel[0].Caminho);
+        };
+        btPdfConsulta.Click += async (_, _) =>
+        {
+            var sel = XmlsSelecionadosConsulta();
+            if (sel.Count == 1) await SalvarPdf(sel[0].Caminho);
+            else if (sel.Count > 1) await GerarVarios(sel);
+        };
     }
 
     void MostrarResultadosConsulta(IReadOnlyList<string> chaves)
@@ -799,9 +816,12 @@ public sealed class MainForm : Form
 
     void AtualizarAcoesConsulta()
     {
-        var temXml = gridConsulta.SelectedRows.Cast<DataGridViewRow>()
-            .Any(r => r.Tag is LinhaConsulta { Arquivo: not null });
-        btDanfeConsulta.Enabled = btXmlConsulta.Enabled = temXml;
+        var quantidade = gridConsulta.SelectedRows.Cast<DataGridViewRow>()
+            .Count(r => r.Tag is LinhaConsulta { Arquivo: not null });
+        btDanfeConsulta.Enabled = btXmlConsulta.Enabled = btPdfConsulta.Enabled = quantidade > 0;
+        btPastaConsulta.Enabled = quantidade == 1;
+        btDanfeConsulta.Text = quantidade > 1 ? "Gerar PDFs" : "Abrir DANFE";
+        btPdfConsulta.Text = quantidade > 1 ? "Salvar PDFs em lote" : "Salvar PDF como...";
     }
 
     async Task AbrirPortal(string? chave = null)
@@ -1051,6 +1071,7 @@ public sealed class MainForm : Form
     void ChaveStatus(string msg, Color cor)
     {
         pnResultado.Visible = lbCaminho.Visible = false;
+        if (blocoDeChaves is not null) blocoDeChaves.Height = LogicalToDeviceUnits(148);
         _ultimoXml = null;
         lbChaveStatus.Text = msg;
         lbChaveStatus.ForeColor = cor;
@@ -1067,6 +1088,7 @@ public sealed class MainForm : Form
         lbCaminho.Visible = true;
         btResDanfe.Text = caminhoXml.Contains($"{Path.DirectorySeparatorChar}CTe{Path.DirectorySeparatorChar}") ? "Abrir DACTE" : "Abrir DANFE";
         pnResultado.Visible = true;
+        if (blocoDeChaves is not null) blocoDeChaves.Height = LogicalToDeviceUnits(216);
         btResDanfe.Focus();
     }
 
