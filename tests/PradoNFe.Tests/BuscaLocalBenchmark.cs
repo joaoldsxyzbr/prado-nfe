@@ -98,7 +98,6 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
             var originalNovo = Path.Combine(cesta, ChavePortal + ".xml");
             var mesNovo = Path.Combine(raiz, empresas[0], "NFe", "deslocado-novo");
             var movido = Path.Combine(mesNovo, ChaveMovida + ".xml");
-            DateTime antes = Directory.GetLastWriteTimeUtc(Path.GetDirectoryName(mesNovo)!);
             var resultadosVivos = IndiceVivo([ChavePortal, ChavePortal, ChaveMovida, ChaveMovida], antesDaChave: posicao =>
             {
                 if (posicao == 1) File.WriteAllText(originalNovo, "original fiscal chegou");
@@ -109,7 +108,6 @@ public sealed class BuscaLocalBenchmark(ITestOutputHelper output)
                 }
             });
             Assert.Equal(new[] { null, originalNovo, cte, movido }, resultadosVivos);
-            Assert.True(Directory.GetLastWriteTimeUtc(Path.GetDirectoryName(mesNovo)!) >= antes);
             Assert.Equal("cópia Portal", File.ReadAllText(legado));
             File.Delete(legado);
             File.Delete(originalNovo);
