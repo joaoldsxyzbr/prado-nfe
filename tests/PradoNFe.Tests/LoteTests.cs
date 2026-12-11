@@ -101,6 +101,23 @@ public class LoteTests : IDisposable
     }
 
     [Fact]
+    public async Task Resumo_com_ciencia_desligada_nao_envia_evento_nem_repete_consulta()
+    {
+        var f = new Falsa();
+        var arm = new Armazenamento(_dir);
+        var s = new Sincronizador(f, arm, new EstadoStore(arm.PastaInterna));
+        var l = new LoteChaves(s, arm, new[] { (Cnpj, 35) }, TimeSpan.Zero, cienciaAutomatica: false);
+        f.Fila.Enqueue(new(138, "ok", 0, 0, new[] { new DocDistribuido(0, "resNFe", Res(K1)) }));
+        var item = new ItemLote { Chave = K1 };
+
+        await l.Executar(new[] { item });
+
+        Assert.Equal(EstadoItemLote.SoResumo, item.Estado);
+        Assert.Contains("não enviada", item.Mensagem);
+        Assert.Equal(new[] { $"{Cnpj}:{K1}" }, f.Chamadas);
+    }
+
+    [Fact]
     public async Task Tenta_a_proxima_filial_quando_recusada()
     {
         var (l, f, _) = Criar(("11111111000191", 35), (Cnpj, 35));
