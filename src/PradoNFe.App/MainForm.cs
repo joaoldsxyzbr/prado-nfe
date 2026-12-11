@@ -44,7 +44,14 @@ public sealed class MainForm : Form
     readonly LinkLabel lbPasta = new() { AutoSize = true, Tag = Tema.PapelFixo, Margin = new Padding(0, 2, 0, 0) };
     readonly DataGridView gridConsulta = new();
     readonly Panel painelConsulta = new() { Dock = DockStyle.Fill, Visible = false };
-    readonly Button btVoltarNotas = Tema.BotaoSecundario("Voltar às notas");
+    readonly Button btNavegarTela = Tema.BotaoSecundario("Notas salvas");
+    readonly Label lbConsultaVazia = new()
+    {
+        AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+        Tag = Tema.PapelSuave, Text = "Os XMLs encontrados aparecem aqui."
+    };
+    Control? blocoDeChaves, barraDeBusca, barraDeFiltros;
+    bool vendoNotas, notasCarregadas, consultaTemResultados;
     readonly Button btDanfeConsulta = Tema.BotaoSecundario("Abrir DANFE");
     readonly Button btXmlConsulta = Tema.BotaoSecundario("Salvar XML");
     readonly Button btPararConsulta = Tema.BotaoSecundario("Parar");
@@ -106,7 +113,7 @@ public sealed class MainForm : Form
         var empresa = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         empresa.Controls.AddRange(new Control[] { lbEmpresa, lbCnpj, lbPasta });
         var botoesCab = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
-        botoesCab.Controls.AddRange(new Control[] { btTema, btConfig });
+        botoesCab.Controls.AddRange(new Control[] { btNavegarTela, btTema, btConfig });
         cab.Controls.Add(empresa);
         cab.Controls.Add(botoesCab);
 
@@ -126,6 +133,7 @@ public sealed class MainForm : Form
         fluxoChave.Controls.Add(pnResultado);
         blocoChave.Resize += (_, _) => lbCaminho.Width = Math.Max(300, blocoChave.ClientSize.Width - 50);
         blocoChave.Controls.Add(fluxoChave);
+        blocoDeChaves = blocoChave;
 
         // Barra: buscar | status (ocupa o resto, corta com "...")
         var barra = new TableLayoutPanel { Dock = DockStyle.Top, Height = 56, Padding = new Padding(20, 12, 20, 4), ColumnCount = 2, RowCount = 1 };
@@ -138,6 +146,7 @@ public sealed class MainForm : Form
         lbStatus.Margin = new Padding(10, 0, 10, 0);
         barra.Controls.Add(btBuscar, 0, 0);
         barra.Controls.Add(lbStatus, 1, 0);
+        barraDeBusca = barra;
 
         // Filtros: tipo | empresa | período | pesquisa
         var filtros = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(20, 6, 20, 4), WrapContents = false };
@@ -146,6 +155,7 @@ public sealed class MainForm : Form
         foreach (var c in new Control[] { cbEmpresa, cbPeriodo, txFiltro }) c.Margin = new Padding(0, 4, 12, 0);
         txFiltro.Width = 280;
         filtros.Controls.AddRange(new Control[] { seg, cbEmpresa, cbPeriodo, txFiltro });
+        barraDeFiltros = filtros;
         var dica = new ToolTip();
         lbStatus.MouseEnter += (_, _) => dica.SetToolTip(lbStatus, lbStatus.Text);
 
@@ -156,6 +166,7 @@ public sealed class MainForm : Form
         area.Controls.Add(lbVazio);
         MontarResultadosConsulta();
         area.Controls.Add(painelConsulta);
+        area.Controls.Add(lbConsultaVazia);
 
         // Ações da nota selecionada
         var acoes = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(20, 10, 20, 8) };
@@ -191,7 +202,8 @@ public sealed class MainForm : Form
             AtualizarTextoTema();
             await AplicarConfiguracao();
         };
-        btBuscar.Click += async (_, _) => { VoltarAsNotas(); await Buscar(automatico: false); };
+        btBuscar.Click += async (_, _) => await Buscar(automatico: false);
+        btNavegarTela.Click += async (_, _) => await NavegarParaNotas(!vendoNotas);
         btChave.Click += async (_, _) => await BaixarChave();
         txChave.KeyDown += async (_, e) =>
         {
@@ -247,10 +259,13 @@ public sealed class MainForm : Form
         };
         KeyDown += (_, e) =>
         {
-            if (e.KeyCode == Keys.F5) { e.SuppressKeyPress = true; _ = Buscar(automatico: false); }
-            if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
-            if (e.Control && e.Shift && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll(); }
+            if (e.KeyCode == Keys.F5 && vendoNotas) { e.SuppressKeyPress = true; _ = Buscar(automatico: false); }
+            if (e.Control && e.KeyCode == Keys.L && !vendoNotas)
+            {
+                e.SuppressKeyPress = true; txChave.Focus(); txChave.SelectAll();
+            }
         };
+        ExibirTela(false);
     }
 
     void ConfigurarGrid()
@@ -356,7 +371,13 @@ public sealed class MainForm : Form
                 };
                 txChave.Text = string.Join(Environment.NewLine, chaves.Append(chaves[0]));
                 await BaixarChave();
-                File.WriteAllText(saidaConsulta, $"{lbChaveStatus.Text}\nInício sem busca geral: {consultaIniciaLimpa}");
+                var resumoConsulta = lbChaveStatus.Text;
+                var acoesDoXml = painelConsulta.Visible && btDanfeConsulta.Enabled && btXmlConsulta.Enabled;
+                await NavegarParaNotas(true);
+                var listaSeparada = btBuscar.Visible && cbPeriodo.Visible && !txChave.Visible && grid.Rows.Count == 2;
+                await NavegarParaNotas(false);
+                var voltou = painelConsulta.Visible && !btBuscar.Visible && txChave.Visible;
+                File.WriteAllText(saidaConsulta, $"{resumoConsulta}\nInício sem busca geral: {consultaIniciaLimpa}\nNotas separadas e volta: {listaSeparada && voltou && acoesDoXml}");
                 Close();
                 return;
             }
@@ -463,7 +484,8 @@ public sealed class MainForm : Form
         MostrarPasta();
         CarregarVerduras();
         AtualizarStatusConsulta();
-        await RecarregarLista();
+        notasCarregadas = false;
+        if (vendoNotas) await RecarregarLista();
     }
 
     void MostrarPasta()
@@ -596,7 +618,7 @@ public sealed class MainForm : Form
 
         using var cancelar = new CancellationTokenSource();
         _cancelarConsulta = cancelar;
-        btConfig.Enabled = btPortal.Enabled = btVoltarNotas.Enabled = false;
+        btConfig.Enabled = btPortal.Enabled = btNavegarTela.Enabled = false;
         btPararConsulta.Enabled = true;
         txChave.ReadOnly = true;
         try
@@ -682,7 +704,7 @@ public sealed class MainForm : Form
             _cancelarConsulta = null;
             if (!IsDisposed && !Disposing)
             {
-                btConfig.Enabled = btPortal.Enabled = btVoltarNotas.Enabled = true;
+                btConfig.Enabled = btPortal.Enabled = btNavegarTela.Enabled = true;
                 btPararConsulta.Enabled = false;
                 txChave.ReadOnly = false;
                 AtualizarAcoesConsulta();
@@ -709,10 +731,9 @@ public sealed class MainForm : Form
                 await AbrirDanfe(arquivo);
         };
         var barra = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, WrapContents = false };
-        barra.Controls.AddRange(new Control[] { btVoltarNotas, btDanfeConsulta, btXmlConsulta, btPararConsulta, lbConsultaResumo });
+        barra.Controls.AddRange(new Control[] { btDanfeConsulta, btXmlConsulta, btPararConsulta, lbConsultaResumo });
         painelConsulta.Controls.Add(gridConsulta);
         painelConsulta.Controls.Add(barra);
-        btVoltarNotas.Click += (_, _) => VoltarAsNotas();
         btPararConsulta.Click += (_, _) =>
         {
             _cancelarConsulta?.Cancel();
@@ -732,18 +753,44 @@ public sealed class MainForm : Form
     {
         gridConsulta.Rows.Clear();
         foreach (var c in chaves) gridConsulta.Rows.Add(c, "Aguardando");
+        if (gridConsulta.Rows.Count > 0) gridConsulta.Rows[0].Selected = true;
         lbConsultaResumo.Text = "Consultando…";
-        if (acoesDasNotas is not null) acoesDasNotas.Visible = false;
-        painelConsulta.Visible = true;
-        painelConsulta.BringToFront();
+        consultaTemResultados = true;
+        ExibirTela(false);
         AtualizarAcoesConsulta();
     }
 
-    void VoltarAsNotas()
+    async Task NavegarParaNotas(bool mostrar)
     {
         if (_cancelarConsulta is not null) return;
-        painelConsulta.Visible = false;
-        if (acoesDasNotas is not null) acoesDasNotas.Visible = true;
+        ExibirTela(mostrar);
+        if (mostrar && !notasCarregadas) await RecarregarLista();
+    }
+
+    void ExibirTela(bool mostrarNotas)
+    {
+        vendoNotas = mostrarNotas;
+        SuspendLayout();
+        try
+        {
+            btNavegarTela.Text = mostrarNotas ? "Voltar à consulta" : "Notas salvas";
+            if (blocoDeChaves is not null) blocoDeChaves.Visible = !mostrarNotas;
+            if (barraDeBusca is not null) barraDeBusca.Visible = mostrarNotas;
+            if (barraDeFiltros is not null) barraDeFiltros.Visible = mostrarNotas;
+            if (acoesDasNotas is not null) acoesDasNotas.Visible = mostrarNotas;
+            pnLog.Visible = false;
+            btDetalhes.Text = "Mostrar detalhes";
+            grid.Visible = mostrarNotas && grid.Rows.Count > 0;
+            lbVazio.Visible = mostrarNotas && grid.Rows.Count == 0;
+            painelConsulta.Visible = !mostrarNotas && consultaTemResultados;
+            lbConsultaVazia.Visible = !mostrarNotas && !consultaTemResultados;
+            if (!mostrarNotas)
+            {
+                if (consultaTemResultados) painelConsulta.BringToFront();
+                else lbConsultaVazia.BringToFront();
+            }
+        }
+        finally { ResumeLayout(true); }
     }
 
     List<LinhaDoc> XmlsSelecionadosConsulta() => gridConsulta.SelectedRows.Cast<DataGridViewRow>()
@@ -764,7 +811,8 @@ public sealed class MainForm : Form
         using var f = new PortalForm(_cert.Thumbprint, new Armazenamento(_cfg.Pasta!), Empresas, chave);
         f.ShowDialog(this);
         if (f.Salvo is { } xml) ChaveResultado("XML salvo a partir do portal.", xml);
-        await RecarregarLista();
+        notasCarregadas = false;
+        if (vendoNotas) await RecarregarLista();
     }
 
     async Task Ocupado(string mensagem, Func<IProgress<string>, Task> acao)
@@ -781,7 +829,8 @@ public sealed class MainForm : Form
             if (!IsDisposed && !Disposing) btBuscar.Enabled = btChave.Enabled = true;
             btBuscar.Text = "Buscar notas novas";
             UseWaitCursor = false;
-            await RecarregarLista();
+            notasCarregadas = false;
+            if (vendoNotas) await RecarregarLista();
         }
     }
 
@@ -820,6 +869,7 @@ public sealed class MainForm : Form
         }
         if (IsDisposed || Disposing || revisao != _revisaoLista) return;
         _linhas = linhas;
+        notasCarregadas = true;
 
         // Evita aplicar o filtro várias vezes enquanto o combo é reconstruído.
         var sel = cbEmpresa.SelectedIndex;
@@ -880,8 +930,8 @@ public sealed class MainForm : Form
         lbVazio.Text = _linhas.Count == 0
             ? "Nenhuma nota ainda.\nClique em \"Buscar notas novas\" ou cole uma chave acima."
             : "Nenhuma nota neste filtro.";
-        lbVazio.Visible = vis.Count == 0;
-        grid.Visible = vis.Count > 0;
+        lbVazio.Visible = vendoNotas && vis.Count == 0;
+        grid.Visible = vendoNotas && vis.Count > 0;
         AtualizarBotoesAcao();
     }
 

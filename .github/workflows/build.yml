@@ -80,6 +80,7 @@ jobs:
           Write-Host "Consulta unificada: $resConsulta"
           if ($resConsulta -notmatch '2 de 2 com XML') { throw "O mesmo campo não retornou as duas notas locais: $resConsulta" }
           if ($resConsulta -notmatch 'Início sem busca geral: True') { throw 'A busca geral ainda disputa espaço na tela de chaves' }
+          if ($resConsulta -notmatch 'Notas separadas e volta: True') { throw 'Não consegui alternar entre a busca por chave e as notas salvas' }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($modo in 'claro', 'escuro') {
             $app = Start-Process publish/PradoNFe.exe -ArgumentList '--demo', "$PWD/demo", $cnpj, $modo -PassThru
