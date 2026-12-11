@@ -5,4 +5,9 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'DFe.Utils'">
     <PackageReference Update="System.Security.Cryptography.Xml" Version="10.0.16" />
   </ItemGroup>
+  <!-- Experimento .NET 10 apenas: FastReport upstream #789 corrigida em 2026.1.4. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' And ('$(MSBuildProjectName)' == 'NFe.Danfe.OpenFast' Or '$(MSBuildProjectName)' == 'CTe.Dacte.OpenFast')">
+    <PackageReference Update="FastReport.OpenSource" Version="2026.1.4" />
+    <PackageReference Update="FastReport.OpenSource.Export.PdfSimple" Version="2026.1.4" />
+  </ItemGroup>
 </Project>
