@@ -26,7 +26,10 @@ public class ChavesAlfanumericasTests
 
     [Fact]
     public void ExtraiIdDoXmlComPrefixoFiscalSemAceitarPalavraMaisLonga()
-        => Assert.Equal(new[] { Alpha, Cpf }, Chaves.Extrair($"Id=\"NFe{Alpha}\";NFe{Cpf};ANFe{Alpha}"));
+    {
+        Assert.Equal(new[] { Alpha, Cpf }, Chaves.Extrair($"Id=\"NFe{Alpha}\";NFe{Cpf}"));
+        Assert.Empty(Chaves.Extrair($"ANFe{Alpha}"));
+    }
 
     [Fact]
     public void NaoExtraiSubsequenciaDeTokenAlfanumericoMaior()
