@@ -29,13 +29,19 @@ def compare(ref_path, new_path, key, mode):
         assert first.size == second.size, "Mapas rasterizados de tamanhos diferentes"
         change = ImageChops.difference(first, second)
         bounds = change.getbbox()
-        assert bounds is None, f"Layout mudou em {mode}, página {i + 1}: {bounds}"
+        # A impressão real traz data e hora da execução. A única região não
+        # comparada é a caixa desse valor na linha inferior, sem seu rótulo.
+        if bounds:
+            left, top, right, bottom = bounds
+            assert (405 <= left < right <= 652 and 3236 <= top < bottom <= 3278), (
+                f"Layout mudou em {mode}, página {i + 1}, fora do horário dinâmico: {bounds}"
+            )
         if i == 0:
             for picture in (first, second):
                 top = picture.crop((0, 0, picture.width, picture.height // 3))
                 codes = zxingcpp.read_barcodes(top, formats=zxingcpp.BarcodeFormat.Code128)
                 assert key in {code.text for code in codes}, f"Chave não decodificada no Code128 ({mode}): {[code.text for code in codes]}"
-    print(f"{mode}: A4 e Code128 equivalentes; nenhum pixel mudou, inclusive na renderização do texto ({len(candidate.pages)} página(s))")
+    print(f"{mode}: A4 e Code128 equivalentes; nenhum pixel mudou além de data/hora de impressão ({len(candidate.pages)} página(s))")
 
 
 if __name__ == "__main__":
