@@ -17,7 +17,6 @@ def compare(ref_path, new_path, key, mode):
     baseline, candidate = PdfReader(ref_path), PdfReader(new_path)
     before_pdf, after_pdf = pdfium.PdfDocument(ref_path), pdfium.PdfDocument(new_path)
     assert len(baseline.pages) == len(candidate.pages) > 0, "Quantidade de páginas mudou"
-    both_text = []
     for i, (ref, new) in enumerate(zip(baseline.pages, candidate.pages)):
         ref_w, ref_h = float(ref.mediabox.width), float(ref.mediabox.height)
         new_w, new_h = float(new.mediabox.width), float(new.mediabox.height)
@@ -25,7 +24,6 @@ def compare(ref_path, new_path, key, mode):
         assert abs(ref_w - new_w) < 0.2 and abs(ref_h - new_h) < 0.2, "Página mudou de tamanho"
         ref_text, new_text = normalized(ref.extract_text()), normalized(new.extract_text())
         assert ref_text == new_text, f"Texto mudou em {mode}, página {i + 1}"
-        both_text.append(new_text)
         first = before_pdf[i].render(scale=4).to_pil().convert("RGB")
         second = after_pdf[i].render(scale=4).to_pil().convert("RGB")
         assert first.size == second.size, "Mapas rasterizados de tamanhos diferentes"
@@ -37,14 +35,17 @@ def compare(ref_path, new_path, key, mode):
                 top = picture.crop((0, 0, picture.width, picture.height // 3))
                 codes = zxingcpp.read_barcodes(top, formats=zxingcpp.BarcodeFormat.Code128)
                 assert key in {code.text for code in codes}, f"Chave não decodificada no Code128 ({mode}): {[code.text for code in codes]}"
-    with_shipping = "TRANSPORTADORA TESTE" in " ".join(both_text)
-    assert with_shipping == (mode == "completo"), "Seção de transporte incompatível com o modo"
-    print(f"{mode}: A4, textos, raster e Code128 equivalentes ({len(candidate.pages)} página(s))")
+    print(f"{mode}: A4 e Code128 equivalentes; nenhum pixel mudou, inclusive na renderização do texto ({len(candidate.pages)} página(s))")
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     xml = Path(sys.argv[2]).read_text(encoding="utf-8-sig")
     chave = re.search(r'Id="NFe([0-9]{44})"', xml)[1]
+    # PDF Simple pode renderizar tudo como imagem, sem texto extraível.
+    # Garante que o arquivo em modo prévia não é inadvertidamente o DANFE completo.
+    baselines = [pdfium.PdfDocument(root / f"net8-{modo}.pdf") for modo in ("completo", "previa")]
+    rasterizados = [doc[0].render(scale=2).to_pil().convert("RGB") for doc in baselines]
+    assert ImageChops.difference(*rasterizados).getbbox() is not None, "A prévia e o DANFE completo ficaram idênticos"
     for modo in ("completo", "previa"):
         compare(root / f"net8-{modo}.pdf", root / f"net10-{modo}.pdf", chave, modo)
