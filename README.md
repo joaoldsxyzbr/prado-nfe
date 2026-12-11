@@ -13,11 +13,9 @@ usando o certificado digital instalado no próprio PC. É uma alternativa enxuta
 1. Abra o `PradoNFe.exe` no PC onde o certificado está instalado.
 2. Em **Configurações**: escolha o certificado, a pasta dos XMLs e cadastre as **empresas** (matriz e filiais).
    A SEFAZ entrega notas por CNPJ completo; o certificado da matriz consulta filiais de mesma raiz.
-3. **Buscar notas novas** (F5) consulta todas as empresas, NF-e e CT-e, cada CNPJ com sua própria espera.
-4. **Chave de acesso**: cole a chave e clique em **Consultar**. O XML vai para a pasta escolhida (o caminho aparece na tela) e você decide: Abrir DANFE, Abrir pasta, Salvar XML como ou Salvar PDF como. Se não vier pela SEFAZ, use **Pelo portal...**.
-5. **Várias chaves...** (Ctrl+Shift+L): cole uma lista de chaves; o programa baixa uma a uma em ritmo seguro
-   e gera os PDFs de uma vez.
-6. Na lista, selecione várias notas (Ctrl/Shift) para gerar todos os PDFs de uma vez.
+3. Na tela inicial, cole uma ou várias chaves e clique em **Consultar** (Ctrl+Enter). Chaves repetidas entram uma vez. O aplicativo procura primeiro na pasta dos XMLs; se encontrar os arquivos, não consulta a SEFAZ. Notas disponíveis podem ser abertas em DANFE/DACTE ou exportadas pela seleção da tabela de resultados. Para uma chave individual, **Pelo portal** continua disponível.
+4. Em **Notas salvas**, confira os XMLs já baixados e use os filtros. Nessa tela, **Buscar notas novas** (F5) consulta as empresas cadastradas, respeitando as esperas da SEFAZ.
+5. Selecione várias notas (Ctrl/Shift) para exportar XML ou gerar PDFs em lote sem travar a janela.
 
 Organização da pasta:
 
