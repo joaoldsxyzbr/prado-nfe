@@ -16,3 +16,17 @@ jobs:
           dotnet-version: '8.0.x'
       - run: dotnet test tests/PradoNFe.Tests/PradoNFe.Tests.csproj --configuration Release --logger "console;verbosity=normal"
       - run: dotnet build src/PradoNFe.App/PradoNFe.App.csproj --configuration Release
+      - name: Gerar ZIP portátil de teste
+        shell: pwsh
+        run: |
+          dotnet publish src/PradoNFe.App/PradoNFe.App.csproj --configuration Release -o "$env:RUNNER_TEMP/preparado"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-distribuicao.zip"
+          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-distribuicao.zip" | Select-Object Name, Length
+          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-distribuicao.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PradoNFe-teste-distribuicao
+          path: ${{ runner.temp }}/PradoNFe-teste-distribuicao.zip
+          if-no-files-found: error
+          retention-days: 7
