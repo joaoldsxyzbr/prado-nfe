@@ -67,6 +67,29 @@ public class SincronizadorTests : IDisposable
         Assert.True(s2.Sincronizar(Cnpj, 35, TipoDoc.NFe).Consultou);
     }
 
+    [Theory]
+    [InlineData(TipoDoc.NFe, 10)]
+    [InlineData(TipoDoc.CTe, 9)]
+    public void Retorno_138_sem_avanco_para_sem_repetir_o_cursor(TipoDoc tipo, int devolvido)
+    {
+        var (s, _, e) = Criar();
+        e.Obter(Cnpj, tipo).UltNsu = 10;
+        _sefaz.Fila.Enqueue(new(138, "Docs", devolvido, 20, Array.Empty<DocDistribuido>()));
+        _sefaz.Fila.Enqueue(new(656, "Não deve chegar aqui", 0, 0, Array.Empty<DocDistribuido>()));
+
+        var r = s.Sincronizar(Cnpj, 35, tipo);
+
+        Assert.Single(_sefaz.Chamadas);
+        Assert.Equal(10, e.Obter(Cnpj, tipo).UltNsu);
+        Assert.Equal(_agora.AddHours(1), r.ProximaConsultaPermitida);
+        Assert.Contains("sem avanço", r.Mensagem);
+        _agora = _agora.AddMinutes(59);
+        var (reaberto, _, estado) = Criar();
+        Assert.False(reaberto.Sincronizar(Cnpj, 35, tipo).Consultou);
+        Assert.Equal(10, estado.Obter(Cnpj, tipo).UltNsu);
+        Assert.Single(_sefaz.Chamadas);
+    }
+
     [Fact]
     public void Erro_656_bloqueia_por_uma_hora()
     {
