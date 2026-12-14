@@ -249,9 +249,14 @@ jobs:
             [[ "$(gh release view "$VERSAO" --json isDraft -q .isDraft)" == false ]] || exit 1
             exit 0
           fi
-          alvo_tag="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSAO" --jq .object.sha 2>/dev/null || true)"
+          alvo_tag="$(git ls-remote --tags origin "refs/tags/$VERSAO" | cut -f1)"
           [[ -z "$alvo_tag" || "$alvo_tag" == "$GITHUB_SHA" ]] || { echo "::error::Tag existente aponta para outro commit."; exit 1; }
           notas=()
           if [[ "$VERSAO" == v0.0.6 ]]; then notas=(--notes-file docs/releases/v0.0.6.md); else notas=(--generate-notes); fi
           gh release create "$VERSAO" publish/PradoNFe.exe publish/PradoNFe-windows-x64.zip publish/PradoNFe-windows-x64.sha256 \
             --target "$GITHUB_SHA" --title "$VERSAO" "${notas[@]}" --prerelease
+          diretorio="$(mktemp -d)"
+          gh release download "$VERSAO" --pattern 'PradoNFe-windows-x64.zip' --dir "$diretorio"
+          cmp publish/PradoNFe-windows-x64.zip "$diretorio/PradoNFe-windows-x64.zip"
+          sha256sum "$diretorio/PradoNFe-windows-x64.zip"
+
