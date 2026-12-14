@@ -14,7 +14,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: node tests/portal-download.test.cjs
+      - name: Testar fixtures HTML do Portal
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/portal-js" --no-audit --no-fund jsdom@26.1.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/portal-js/node_modules"
+          node tests/portal-download.test.cjs
       - run: dotnet test tests/PradoNFe.Tests/PradoNFe.Tests.csproj --configuration Release --logger "console;verbosity=normal"
       - run: dotnet build src/PradoNFe.App/PradoNFe.App.csproj --configuration Release
       - name: Gerar ZIP portátil de teste

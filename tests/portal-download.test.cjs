@@ -1,39 +1,30 @@
-// Contrato do DOM com dados artificiais; nenhuma consulta externa.
 const fs = require('node:fs');
-const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const js = fs.readFileSync('src/PradoNFe.App/portal-download.js', 'utf8');
-const endereco = 'https://www.nfe.fazenda.gov.br/portal/consultaCompleta.aspx';
+const { JSDOM } = require('jsdom');
+const js = fs.readFileSync('src/PradoNFe.App/portal-download.js','utf8');
+const url = 'https://www.nfe.fazenda.gov.br/portal/consultaCompleta.aspx';
 const chave = '1234'.repeat(11);
-class Elemento {
-  constructor(innerText, aparece = true) { this.innerText=innerText; this.aparece=aparece; this.children=[]; this.cliques=0; }
-  getClientRects() { return this.aparece ? [1] : []; }
-  closest() { return null; }
-  matches() { return false; }
-  getAttribute() { return null; }
-  click() { ++this.cliques; }
-}
-function verificar(opts = {}) {
-  const rotulo = new Elemento('Chave de Acesso:');
-  rotulo.nextElementSibling = new Elemento(opts.outra ? '4321 '.repeat(11) : '1234 '.repeat(11));
-  const download = new Elemento('Download do documento *', !opts.oculto);
-  const controles = [download, new Elemento('Nova Consulta')];
-  if (opts.duplicado) controles.push(new Elemento('Download do documento*'));
-  const doc = { querySelectorAll(seletor) {
-    if (seletor.startsWith("input[id")) return opts.formulario ? [new Elemento('')] : [];
-    if (seletor.startsWith('h1')) return opts.semResultado ? [] : [new Elemento('Dados da NFe')];
-    if (seletor.startsWith('label')) return [rotulo];
-    return controles;
-  }};
-  const location = new URL(opts.externa ? 'https://outro.test/portal/consulta' : endereco);
-  const window = {}; window.top = window;
-  const fn = vm.runInNewContext(js, {window, location, document:doc,
-    HTMLElement:Elemento, HTMLInputElement: class {}, HTMLAnchorElement: class {},
-    getComputedStyle: () => ({visibility:'visible'}), URL});
-  return [fn(location.href, chave, !opts.somenteSonda), download.cliques];
+function verificar({pagina='resultado',mudar=()=>{},endereco=url,clicar=true} = {}) {
+  const html=fs.readFileSync('tests/fixtures/portal-'+pagina+'.html','utf8');
+  const { window } = new JSDOM(html, {url:endereco,runScripts:'outside-only'});
+  Object.defineProperty(window.HTMLElement.prototype,'innerText',{ configurable:true,get(){return this.textContent;} });
+  window.HTMLElement.prototype.getClientRects=function(){
+    return this.closest('[hidden]') || this.style.display==='none' ? [] : [{}];
+  };
+  mudar(window.document);
+  let cliques=0;
+  window.document.addEventListener('click',e=>{e.preventDefault();++cliques;});
+  const resultado=window.eval(js)(endereco,chave,clicar);
+  window.close();
+  return [resultado,cliques];
 }
 assert.deepEqual(verificar(),[true,1]);
-assert.deepEqual(verificar({somenteSonda:true}),[true,0]);
-for (const f of ['outra','oculto','duplicado','formulario','semResultado','externa'])
-  assert.deepEqual(verificar({[f]:true}),[false,0],f);
-console.log('Contrato DOM Portal: 8 casos passaram.');
+assert.deepEqual(verificar({clicar:false}),[true,0]);
+assert.deepEqual(verificar({pagina:'formulario'}),[false,0]);
+assert.deepEqual(verificar({endereco:'https://fora.test/portal/consulta'}),[false,0]);
+assert.deepEqual(verificar({mudar:d=>d.querySelector('.chave').textContent='4321 '.repeat(11)}),[false,0]);
+assert.deepEqual(verificar({mudar:d=>d.querySelector('h2').textContent='Erro de consulta'}),[false,0]);
+assert.deepEqual(verificar({mudar:d=>d.querySelector('#baixar').hidden=true}),[false,0]);
+assert.deepEqual(verificar({mudar:d=>d.querySelector('#baixar').remove()}),[false,0]);
+assert.deepEqual(verificar({mudar:d=>d.body.append(d.querySelector('#baixar').cloneNode(true))}),[false,0]);
+console.log('Fixtures HTML Portal: 9 casos passaram.');
