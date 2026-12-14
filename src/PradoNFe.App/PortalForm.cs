@@ -70,7 +70,14 @@ public sealed class PortalForm : Form
         Shown += async (_, _) => await Iniciar();
     }
 
-    void Ir(string url) { if (web.CoreWebView2 is not null) web.CoreWebView2.Navigate(url); }
+    void Ir(string url)
+    {
+        if (web.CoreWebView2 is not { } core) return;
+        // WebView2 aplica esta opção ao carregar um documento; não altere só na hora do clique.
+        core.Settings.AreDefaultScriptDialogsEnabled = !PortalDownload.Origem(url) ||
+            _chave is not { } chave || !PortalConsulta.ChaveConfere(null, chave) || Chaves.EhCTe(chave);
+        core.Navigate(url);
+    }
 
     async Task Iniciar()
     {
@@ -97,11 +104,7 @@ public sealed class PortalForm : Form
         {
             if (!PortalConsulta.EnderecoOficial(e.Uri)) { e.Cancel = true; return; }
             _navegacao = e.NavigationId;
-            if (_paginaDownload is not null)
-            {
-                _paginaDownload = null;
-                core.Settings.AreDefaultScriptDialogsEnabled = true;
-            }
+            _paginaDownload = null;
         };
         core.ScriptDialogOpening += (_, e) =>
         {
@@ -114,7 +117,33 @@ public sealed class PortalForm : Form
                 _aceitouAviso = true;
                 e.Accept();
             }
-            else _paginaDownload = null;
+            else
+            {
+                _paginaDownload = null;
+                if (e.Kind is CoreWebView2ScriptDialogKind.Confirm or CoreWebView2ScriptDialogKind.Alert)
+                {
+                    // Para qualquer caixa fora da autorização automática, a decisão é da pessoa.
+                    // WebView2 requer deferral e despacho fora do callback antes de UI modal.
+                    var deferral = e.GetDeferral();
+                    try
+                    {
+                        BeginInvoke(() =>
+                        {
+                            try
+                            {
+                                if (IsDisposed || !PortalConsulta.EnderecoOficial(e.Uri)) return;
+                                var confirmacao = e.Kind == CoreWebView2ScriptDialogKind.Confirm;
+                                var resposta = MessageBox.Show(this, e.Message, "Portal da SEFAZ",
+                                    confirmacao ? MessageBoxButtons.OKCancel : MessageBoxButtons.OK,
+                                    MessageBoxIcon.Information, confirmacao ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1);
+                                if (confirmacao && resposta == DialogResult.OK) e.Accept();
+                            }
+                            finally { deferral.Complete(); }
+                        });
+                    }
+                    catch (InvalidOperationException) { deferral.Complete(); }
+                }
+            }
         };
         core.NewWindowRequested += (_, e) =>
         {
@@ -163,7 +192,7 @@ public sealed class PortalForm : Form
                 : "Resolva o captcha e siga no portal. Ao clicar em \"Download do documento\", o XML é salvo sozinho.", Tema.TextoSuave);
             if (ok != "true") await TentarDownload(core, pagina, id);
         };
-        core.Navigate(_chave is not null && Chaves.EhCTe(_chave) ? CTeInicio : NFeConsulta);
+        Ir(_chave is not null && Chaves.EhCTe(_chave) ? CTeInicio : NFeConsulta);
     }
 
     async Task TentarDownload(CoreWebView2 core, string pagina, ulong id)
@@ -183,13 +212,8 @@ public sealed class PortalForm : Form
                 {
                     _tentouDownload = true;
                     _paginaDownload = pagina;
-                    core.Settings.AreDefaultScriptDialogsEnabled = false;
                     try { await core.ExecuteScriptAsync(ScriptDownload.Value + Argumentos(true)); }
-                    finally
-                    {
-                        _paginaDownload = null;
-                        if (!IsDisposed && !web.IsDisposed) core.Settings.AreDefaultScriptDialogsEnabled = true;
-                    }
+                    finally { _paginaDownload = null; }
                     if (Atual() && !_iniciouDownload)
                         Status("Se o Portal não iniciar o download, use o botão manualmente.", Tema.TextoSuave);
                     return;
