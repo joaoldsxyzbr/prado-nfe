@@ -21,6 +21,11 @@ static class Program
         }
 
         ApplicationConfiguration.Initialize();
+        if (a.Length == 3 && a[1] == "--teste-dialogo-portal")
+        {
+            Environment.ExitCode = PortalFilialSmoke.Executar(a[2]);
+            return;
+        }
         Application.ThreadException += (_, e) => MessageBox.Show(e.Exception.Message, "Prado NF-e - erro");
         var args = Environment.GetCommandLineArgs();
         var demo = args.Length >= 4 && args[1] == "--demo" ? (args[2], args[3]) : ((string, string)?)null;

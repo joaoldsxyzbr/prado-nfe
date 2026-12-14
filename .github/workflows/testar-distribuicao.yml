@@ -1,7 +1,7 @@
 name: Teste isolado da distribuição
 on:
   push:
-    branches: [fix/distribuicao-656-conservadora, fix/portal-download-verificado]
+    branches: [fix/distribuicao-656-conservadora, fix/portal-download-verificado, fix/portal-dialogo-filial]
 permissions:
   contents: read
 jobs:
@@ -28,12 +28,17 @@ jobs:
         run: |
           dotnet publish src/PradoNFe.App/PradoNFe.App.csproj --configuration Release -o "$env:RUNNER_TEMP/preparado"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip"
-          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip" | Select-Object Name, Length
-          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip"
+          $relatorio = "$env:RUNNER_TEMP/portal-filial-layout.txt"
+          $proc = Start-Process "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -ArgumentList @('--teste-dialogo-portal', $relatorio) -PassThru
+          if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force; throw "Diálogo de teste não encerrou." }
+          if (Test-Path $relatorio) { Get-Content $relatorio }
+          if ($proc.ExitCode -ne 0) { exit $proc.ExitCode }
+          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-filial-portal.zip"
+          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-filial-portal.zip" | Select-Object Name, Length
+          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-filial-portal.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: PradoNFe-teste-portal
-          path: ${{ runner.temp }}/PradoNFe-teste-portal.zip
+          name: PradoNFe-teste-filial-portal
+          path: ${{ runner.temp }}/PradoNFe-teste-filial-portal.zip
           if-no-files-found: error
           retention-days: 7
