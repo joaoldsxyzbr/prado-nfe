@@ -29,7 +29,6 @@ public sealed class PortalForm : Form
     ulong _navegacao;
     readonly string _thumbprint;
     readonly Armazenamento _arm;
-    readonly List<Empresa> _empresas;
     readonly string? _chave;
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
     readonly Button btPastaCopia = Tema.BotaoLink("Abrir pasta da cópia");
@@ -37,11 +36,10 @@ public sealed class PortalForm : Form
 
     /// <summary>Cópia de conferência salva nesta janela.</summary>
     public string? Salvo { get; private set; }
-    public bool SemFilial { get; private set; }
 
-    public PortalForm(string thumbprint, Armazenamento arm, List<Empresa> empresas, string? chave)
+    public PortalForm(string thumbprint, Armazenamento arm, string? chave)
     {
-        _thumbprint = thumbprint; _arm = arm; _empresas = empresas; _chave = chave;
+        _thumbprint = thumbprint; _arm = arm; _chave = chave;
         Text = "Portal da SEFAZ (fallback)";
         Font = Tema.Fonte;
         StartPosition = FormStartPosition.CenterParent;
@@ -263,13 +261,10 @@ public sealed class PortalForm : Form
             if (new FileInfo(arquivo).Length > CopiaPortal.LimiteBytes)
                 throw new InvalidDataException("Arquivo do Portal acima do limite.");
             var copia = CopiaPortal.Ler(File.ReadAllBytes(arquivo), _chave);
-            var filial = copia.FilialDestinataria(_empresas.Select(e => e.Cnpj));
-            Salvo = filial is null ? copia.SalvarSemFilial(_arm) : copia.Salvar(_arm, filial);
-            SemFilial = filial is null;
+            Salvo = copia.Baixar(_arm);
             btPastaCopia.Visible = true;
             _arm.Log($"Portal: {copia.Info.Chave} guardada para conferência em {Salvo}");
-            Status(SemFilial ? "Cópia do Portal salva sem filial, para conferência. Não substitui o XML fiscal." :
-                "Cópia de conferência salva. Não substitui o XML fiscal da SEFAZ.", Tema.Alerta);
+            Status("XML baixado na pasta Portal. Cópia para conferência; não substitui o XML fiscal.", Tema.Alerta);
         }
         catch (Exception ex) { Status($"Erro ao salvar o XML: {ex.Message}", Tema.Erro); }
         finally { try { File.Delete(arquivo); } catch (IOException) { } catch (UnauthorizedAccessException) { } }

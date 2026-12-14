@@ -28,12 +28,12 @@ jobs:
         run: |
           dotnet publish src/PradoNFe.App/PradoNFe.App.csproj --configuration Release -o "$env:RUNNER_TEMP/preparado"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-portal-sem-filial.zip"
-          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-portal-sem-filial.zip" | Select-Object Name, Length
-          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-portal-sem-filial.zip"
+          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-download-portal.zip"
+          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-download-portal.zip" | Select-Object Name, Length
+          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-download-portal.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: PradoNFe-teste-portal-sem-filial
-          path: ${{ runner.temp }}/PradoNFe-teste-portal-sem-filial.zip
+          name: PradoNFe-teste-download-portal
+          path: ${{ runner.temp }}/PradoNFe-teste-download-portal.zip
           if-no-files-found: error
           retention-days: 7
