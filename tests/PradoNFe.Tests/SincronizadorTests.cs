@@ -91,6 +91,20 @@ public class SincronizadorTests : IDisposable
     }
 
     [Fact]
+    public void Limite_durante_resposta_grava_o_lote_atual_e_nao_inicia_outro()
+    {
+        using var limite = new CancellationTokenSource();
+        var (s, a, _) = Criar();
+        _sefaz.AntesDaResposta = limite.Cancel;
+        _sefaz.Fila.Enqueue(new(138, "Docs", 1, 2, new[] { new DocDistribuido(1, "procNFe_v4.00.xsd", NfeProc(ChaveA)) }));
+        var r = s.Sincronizar(Cnpj, 35, TipoDoc.NFe, ct: limite.Token);
+        Assert.True(r.Interrompida);
+        Assert.Single(_sefaz.Chamadas);
+        Assert.Equal(1, new EstadoStore(a.PastaInterna).Obter(Cnpj, TipoDoc.NFe).UltNsu);
+        Assert.NotNull(a.ProcurarCompleto(Cnpj, ChaveA));
+    }
+
+    [Fact]
     public void Erro_656_bloqueia_por_uma_hora()
     {
         var (s, _, _) = Criar();
@@ -202,8 +216,9 @@ public class SincronizadorTests : IDisposable
         public List<long> Chamadas { get; } = new();
         public RespostaEvento RespostaCiencia { get; set; } = new(135, "ok", null);
         public Exception? ErroCiencia { get; set; }
+        public Action? AntesDaResposta { get; set; }
 
-        public RespostaDistribuicao DistribuicaoNFe(string cnpj, int codigoUf, long ultNsu) { Chamadas.Add(ultNsu); return Fila.Dequeue(); }
+        public RespostaDistribuicao DistribuicaoNFe(string cnpj, int codigoUf, long ultNsu) { Chamadas.Add(ultNsu); AntesDaResposta?.Invoke(); return Fila.Dequeue(); }
         public RespostaDistribuicao DistribuicaoCTe(string cnpj, int codigoUf, long ultNsu) { Chamadas.Add(ultNsu); return Fila.Dequeue(); }
         public RespostaDistribuicao ConsultaChaveNFe(string cnpj, int codigoUf, string chave) { Chamadas.Add(-1); return Fila.Dequeue(); }
         public RespostaEvento CienciaDaOperacao(string cnpj, string chave) => ErroCiencia is null ? RespostaCiencia : throw ErroCiencia;

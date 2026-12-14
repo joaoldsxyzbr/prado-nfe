@@ -588,13 +588,12 @@ public sealed class MainForm : Form
 
     void AtualizarTextoTema() => btTema.Text = Tema.Escuro ? "Modo claro" : "Modo escuro";
 
-    /// <summary>Roda a chamada fora da tela e desiste de esperar depois do limite, para a tela nunca travar.</summary>
-    static async Task<T> ComLimite<T>(Func<T> f)
+    // O limite impede novos lotes, mas a chamada atual precisa terminar e gravar o estado
+    // antes de liberar a fila da interface. Continua fora da thread da tela.
+    static async Task<T> ComLimite<T>(Func<CancellationToken, T> f)
     {
-        var t = Task.Run(f);
-        if (await Task.WhenAny(t, Task.Delay(LimiteSefaz)) != t)
-            throw new TimeoutException($"a SEFAZ não respondeu em {LimiteSefaz.TotalMinutes:0} minutos. Verifique a internet e tente de novo.");
-        return await t;
+        using var limite = new CancellationTokenSource(LimiteSefaz);
+        return await Task.Run(() => f(limite.Token));
     }
 
     /// <summary>Empresas consultadas: as cadastradas em Configurações ou, se nenhuma, o CNPJ do certificado.</summary>
@@ -646,16 +645,16 @@ public sealed class MainForm : Form
                     if (varias) Status($"Buscando {t} de {emp.Rotulo}...");
                     try
                     {
-                        var r = await ComLimite(() => s.Sincronizar(emp.Cnpj, emp.Uf, t, prog));
+                        var r = await ComLimite(ct => s.Sincronizar(emp.Cnpj, emp.Uf, t, prog, ct));
                         if (r.Consultou) consultou++;
                         novos += r.NovosCompletos + r.NovosResumos;
-                        if (r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add($"{nome}{t}: {r.Mensagem}");
+                        if (r.Interrompida || r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add($"{nome}{t}: {r.Mensagem}");
                     }
                     catch (Exception ex) { avisos.Add($"{nome}{t}: {Explicar(ex)}"); prog.Report($"{nome}{t}: erro: {Explicar(ex)}"); }
                 }
                 if (_cfg.CienciaAutomatica && tipos.Contains(TipoDoc.NFe))
                 {
-                    try { await ComLimite(() => s.EnviarCiencias(emp.Cnpj, prog)); }
+                    try { await ComLimite(ct => s.EnviarCiencias(emp.Cnpj, prog, ct)); }
                     catch (Exception ex) { prog.Report($"{nome}Ciência: erro: {Explicar(ex)}"); }
                 }
             }
