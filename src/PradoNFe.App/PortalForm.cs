@@ -32,6 +32,7 @@ public sealed class PortalForm : Form
     readonly List<Empresa> _empresas;
     readonly string? _chave;
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
+    readonly Button btPastaCopia = Tema.BotaoLink("Abrir pasta da cópia");
     readonly Label lbStatus = new() { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Tag = Tema.PapelFixo };
 
     /// <summary>Cópia de conferência salva nesta janela.</summary>
@@ -55,13 +56,21 @@ public sealed class PortalForm : Form
         barra.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         barra.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var fb = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Tag = Tema.PapelBarra, Margin = new Padding(0) };
-        fb.Controls.AddRange(new Control[] { btNFe, btNFeInicio, btCTe, btCopiar });
+        fb.Controls.AddRange(new Control[] { btNFe, btNFeInicio, btCTe, btCopiar, btPastaCopia });
         barra.Controls.Add(fb, 0, 0);
         barra.Controls.Add(lbStatus, 1, 0);
         Controls.Add(web);
         Controls.Add(barra);
 
         btCopiar.Visible = chave is not null;
+        btPastaCopia.Visible = false;
+        btPastaCopia.Click += (_, _) =>
+        {
+            if (Salvo is not { } caminho || Path.GetDirectoryName(caminho) is not { } pasta) return;
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pasta) { UseShellExecute = true }); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            { Status("Não consegui abrir a pasta da cópia.", Tema.Alerta); }
+        };
         btNFe.Click += (_, _) => Ir(NFeConsulta);
         btNFeInicio.Click += (_, _) => Ir(NFeInicio);
         btCTe.Click += (_, _) => Ir(CTeInicio);
@@ -257,6 +266,7 @@ public sealed class PortalForm : Form
             var filial = copia.FilialDestinataria(_empresas.Select(e => e.Cnpj));
             Salvo = filial is null ? copia.SalvarSemFilial(_arm) : copia.Salvar(_arm, filial);
             SemFilial = filial is null;
+            btPastaCopia.Visible = true;
             _arm.Log($"Portal: {copia.Info.Chave} guardada para conferência em {Salvo}");
             Status(SemFilial ? "Cópia do Portal salva sem filial, para conferência. Não substitui o XML fiscal." :
                 "Cópia de conferência salva. Não substitui o XML fiscal da SEFAZ.", Tema.Alerta);
