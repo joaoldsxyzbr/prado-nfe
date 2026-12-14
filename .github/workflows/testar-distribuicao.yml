@@ -1,7 +1,7 @@
 name: Teste isolado da distribuição
 on:
   push:
-    branches: [fix/distribuicao-656-conservadora]
+    branches: [fix/distribuicao-656-conservadora, fix/portal-download-verificado]
 permissions:
   contents: read
 jobs:
@@ -14,6 +14,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - run: node tests/portal-download.test.cjs
       - run: dotnet test tests/PradoNFe.Tests/PradoNFe.Tests.csproj --configuration Release --logger "console;verbosity=normal"
       - run: dotnet build src/PradoNFe.App/PradoNFe.App.csproj --configuration Release
       - name: Gerar ZIP portátil de teste
@@ -21,12 +22,12 @@ jobs:
         run: |
           dotnet publish src/PradoNFe.App/PradoNFe.App.csproj --configuration Release -o "$env:RUNNER_TEMP/preparado"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-distribuicao.zip"
-          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-distribuicao.zip" | Select-Object Name, Length
-          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-distribuicao.zip"
+          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip"
+          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip" | Select-Object Name, Length
+          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: PradoNFe-teste-distribuicao
-          path: ${{ runner.temp }}/PradoNFe-teste-distribuicao.zip
+          name: PradoNFe-teste-portal
+          path: ${{ runner.temp }}/PradoNFe-teste-portal.zip
           if-no-files-found: error
           retention-days: 7

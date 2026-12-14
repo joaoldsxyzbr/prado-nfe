@@ -17,6 +17,16 @@ public sealed class PortalForm : Form
     const string NFeInicio = "https://www.nfe.fazenda.gov.br/portal/principal.aspx";
     const string CTeInicio = "https://www.cte.fazenda.gov.br/portal/principal.aspx";
 
+    static readonly Lazy<string> ScriptDownload = new(() =>
+    {
+        using var stream = typeof(PortalForm).Assembly.GetManifestResourceStream("portal-download.js")
+            ?? throw new InvalidOperationException("Recurso do Portal indisponível.");
+        using var leitor = new StreamReader(stream);
+        return leitor.ReadToEnd();
+    });
+    bool _tentouDownload, _iniciouDownload, _aceitouAviso;
+    string? _paginaDownload;
+    ulong _navegacao;
     readonly string _thumbprint;
     readonly Armazenamento _arm;
     readonly List<Empresa> _empresas;
@@ -83,7 +93,29 @@ public sealed class PortalForm : Form
         }
 
         var core = web.CoreWebView2;
-        core.NavigationStarting += (_, e) => { if (!PortalConsulta.EnderecoOficial(e.Uri)) e.Cancel = true; };
+        core.NavigationStarting += (_, e) =>
+        {
+            if (!PortalConsulta.EnderecoOficial(e.Uri)) { e.Cancel = true; return; }
+            _navegacao = e.NavigationId;
+            if (_paginaDownload is not null)
+            {
+                _paginaDownload = null;
+                core.Settings.AreDefaultScriptDialogsEnabled = true;
+            }
+        };
+        core.ScriptDialogOpening += (_, e) =>
+        {
+            if (_paginaDownload is { } pagina &&
+                PortalDownload.Confirma(!_aceitouAviso && !_iniciouDownload,
+                    !string.IsNullOrWhiteSpace(_thumbprint),
+                    e.Kind == CoreWebView2ScriptDialogKind.Confirm, pagina, e.Uri, e.Message)
+                && string.Equals(core.Source, pagina, StringComparison.Ordinal))
+            {
+                _aceitouAviso = true;
+                e.Accept();
+            }
+            else _paginaDownload = null;
+        };
         core.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
@@ -102,7 +134,11 @@ public sealed class PortalForm : Form
         };
         core.DownloadStarting += (_, e) =>
         {
-            if (PortalConsulta.EnderecoOficial(core.Source)) CapturarDownload(e);
+            if (PortalConsulta.EnderecoOficial(core.Source))
+            {
+                _iniciouDownload = true;
+                CapturarDownload(e);
+            }
             else { e.Cancel = true; e.Handled = true; }
         };
         core.NavigationCompleted += async (_, e) =>
@@ -112,12 +148,60 @@ public sealed class PortalForm : Form
             if (_chave is null) { Status("Digite a chave, resolva o captcha e clique em Continuar. Depois, \"Download do documento\".", Tema.TextoSuave); return; }
             // Preenche a chave quando a página tiver o campo (o captcha continua com você).
             var js = "(function(k){var c=document.querySelector(\"input[id*='txtChaveAcesso'],input[name*='txtChaveAcesso']\");if(!c)return false;if(!c.value){c.value=k;c.dispatchEvent(new Event('input',{bubbles:true}));c.dispatchEvent(new Event('change',{bubbles:true}));}return c.value===k;})(" + System.Text.Json.JsonSerializer.Serialize(_chave) + ")";
-            var ok = await core.ExecuteScriptAsync(js);
+            var pagina = core.Source;
+            var id = e.NavigationId;
+            string ok;
+            try { ok = await core.ExecuteScriptAsync(js); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                if (!IsDisposed && id == _navegacao) Status("Siga manualmente no Portal para baixar o XML.", Tema.Alerta);
+                return;
+            }
+            if (IsDisposed || id != _navegacao || !string.Equals(core.Source, pagina, StringComparison.Ordinal)) return;
             Status(ok == "true"
-                ? "Chave preenchida. Resolva o captcha, clique em Continuar e depois em \"Download do documento\"."
+                ? "Chave preenchida. Resolva o captcha e clique em Continuar. O app tenta baixar na página da nota."
                 : "Resolva o captcha e siga no portal. Ao clicar em \"Download do documento\", o XML é salvo sozinho.", Tema.TextoSuave);
+            if (ok != "true") await TentarDownload(core, pagina, id);
         };
         core.Navigate(_chave is not null && Chaves.EhCTe(_chave) ? CTeInicio : NFeConsulta);
+    }
+
+    async Task TentarDownload(CoreWebView2 core, string pagina, ulong id)
+    {
+        if (_chave is not { } chave || !PortalConsulta.ChaveConfere(null, chave) || Chaves.EhCTe(chave) ||
+            !PortalDownload.Origem(pagina) || string.IsNullOrWhiteSpace(_thumbprint)) return;
+        bool Atual() => !IsDisposed && !web.IsDisposed && id == _navegacao &&
+            string.Equals(core.Source, pagina, StringComparison.Ordinal);
+        string Argumentos(bool clicar) => "(" + System.Text.Json.JsonSerializer.Serialize(pagina) + "," +
+            System.Text.Json.JsonSerializer.Serialize(chave) + "," + (clicar ? "true" : "false") + ")";
+        try
+        {
+            for (int i = 0; i < 10 && !_tentouDownload && !_iniciouDownload && Atual(); i++)
+            {
+                if (await core.ExecuteScriptAsync(ScriptDownload.Value + Argumentos(false)) == "true" &&
+                    Atual() && !_tentouDownload && !_iniciouDownload)
+                {
+                    _tentouDownload = true;
+                    _paginaDownload = pagina;
+                    core.Settings.AreDefaultScriptDialogsEnabled = false;
+                    try { await core.ExecuteScriptAsync(ScriptDownload.Value + Argumentos(true)); }
+                    finally
+                    {
+                        _paginaDownload = null;
+                        if (!IsDisposed && !web.IsDisposed) core.Settings.AreDefaultScriptDialogsEnabled = true;
+                    }
+                    if (Atual() && !_iniciouDownload)
+                        Status("Se o Portal não iniciar o download, use o botão manualmente.", Tema.TextoSuave);
+                    return;
+                }
+                await Task.Delay(250);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            if (!IsDisposed && id == _navegacao && !_iniciouDownload)
+                Status("Download automático indisponível. Use o botão do Portal.", Tema.Alerta);
+        }
     }
 
     void CapturarDownload(CoreWebView2DownloadStartingEventArgs e)
