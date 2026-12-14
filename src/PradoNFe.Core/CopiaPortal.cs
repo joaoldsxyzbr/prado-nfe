@@ -7,15 +7,17 @@ namespace PradoNFe.Core;
 public sealed class CopiaPortal
 {
     public const string Pasta = "conferencia";
+    public const string CaixaSemFilial = "Portal - sem filial";
     public const string Situacao = "Portal · conferência";
     public const int LimiteBytes = 20 * 1024 * 1024;
     readonly byte[] _bytes;
     readonly HashSet<string> _interessados;
+    readonly string? _destinatarioNFe;
 
     public InfoXml Info { get; }
 
-    CopiaPortal(byte[] bytes, InfoXml info, HashSet<string> interessados)
-        => (_bytes, Info, _interessados) = (bytes, info, interessados);
+    CopiaPortal(byte[] bytes, InfoXml info, HashSet<string> interessados, string? destinatarioNFe)
+        => (_bytes, Info, _interessados, _destinatarioNFe) = (bytes, info, interessados, destinatarioNFe);
 
     public static CopiaPortal Ler(byte[] bytes, string? chaveEsperada)
     {
@@ -49,18 +51,37 @@ public sealed class CopiaPortal
             .Select(e => (string?)e.Element(ns + "CNPJ"))
             .Concat(cte ? new[] { (string?)corpo.Element(ns + "ide")?.Element(ns + "toma4")?.Element(ns + "CNPJ") } : Array.Empty<string?>())
             .OfType<string>().ToHashSet(StringComparer.Ordinal);
-        return new(bytes.ToArray(), info, interessados);
+        // Acesso por autXML não significa que a empresa é destinatária.
+        // Somente um único grupo dest e um único CNPJ válido identificam a filial.
+        var dest = nfe ? corpo.Elements(ns + "dest").Take(2).ToArray() : Array.Empty<XElement>();
+        var cnpjsDest = dest.Length == 1 ? dest[0].Elements(ns + "CNPJ").Take(2).ToArray() : Array.Empty<XElement>();
+        var destinatario = cnpjsDest.Length == 1 && !dest[0].Elements(ns + "CPF").Any() && CnpjSeguro(cnpjsDest[0].Value)
+            ? cnpjsDest[0].Value : null;
+        return new(bytes.ToArray(), info, interessados, destinatario);
     }
 
     public IReadOnlyList<string> Candidatas(IEnumerable<string> cnpjs) =>
         cnpjs.Where(_interessados.Contains).Distinct(StringComparer.Ordinal).ToArray();
 
+    static bool CnpjSeguro(string? valor) => valor is { Length: 14 } &&
+        valor.All(c => c is >= '0' and <= '9' or >= 'A' and <= 'Z');
+
+    public string? FilialDestinataria(IEnumerable<string> filiais) =>
+        _destinatarioNFe is { } cnpj && filiais.Contains(cnpj, StringComparer.Ordinal) ? cnpj : null;
+
+    public string SalvarSemFilial(Armazenamento armazenamento) => SalvarEm(armazenamento, CaixaSemFilial);
+
     public string Salvar(Armazenamento armazenamento, string cnpjConfirmado)
     {
-        if (cnpjConfirmado.Length != 14 || !cnpjConfirmado.All(c => c is >= '0' and <= '9' or >= 'A' and <= 'Z'))
+        if (!CnpjSeguro(cnpjConfirmado))
             throw new InvalidDataException("Empresa inválida.");
+        return SalvarEm(armazenamento, cnpjConfirmado);
+    }
+
+    string SalvarEm(Armazenamento armazenamento, string escopo)
+    {
         var mes = Info.Data?.ToString("yyyy-MM") ?? "sem-data";
-        var pasta = Path.Combine(armazenamento.Raiz, cnpjConfirmado, Info.Tipo.ToString(), mes, Pasta);
+        var pasta = Path.Combine(armazenamento.Raiz, escopo, Info.Tipo.ToString(), mes, Pasta);
         Directory.CreateDirectory(pasta);
         var alvo = Path.Combine(pasta, Info.Chave + ".xml");
         if (File.Exists(alvo)) return alvo;

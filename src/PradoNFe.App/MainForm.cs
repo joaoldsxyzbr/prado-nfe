@@ -923,14 +923,16 @@ public sealed class MainForm : Form
             var linha = gridConsulta.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => Equals(r.Cells[0].Value, chave));
             if (linha is not null && (linha.Tag as LinhaConsulta)?.Arquivo is null)
             {
-                linha.Tag = new LinhaConsulta(chave, "Portal · só conferência", xml);
-                linha.Cells[1].Value = "Portal · só conferência";
+                var situacao = f.SemFilial ? "Portal · conferência sem filial" : "Portal · só conferência";
+                linha.Tag = new LinhaConsulta(chave, situacao, xml);
+                linha.Cells[1].Value = situacao;
                 var completos = gridConsulta.Rows.Cast<DataGridViewRow>().Count(r => r.Tag is LinhaConsulta { Arquivo: { } a } && !CopiaPortal.CaminhoDeConferencia(a));
                 lbConsultaResumo.Text = $"{completos} de {gridConsulta.Rows.Count} com XML completo";
                 AtualizarAcoesConsulta();
             }
-            else if (linha is null) ChaveResultado("Cópia de conferência salva pelo Portal.", xml);
+            else if (linha is null) ChaveResultado(f.SemFilial ? "Cópia do Portal salva sem filial." : "Cópia de conferência salva pelo Portal.", xml);
         }
+        if (f.SemFilial) Status("Cópia do Portal salva sem filial, para conferência.", Tema.Alerta);
         notasCarregadas = false;
         if (vendoNotas) await RecarregarLista();
     }
@@ -977,6 +979,9 @@ public sealed class MainForm : Form
                     if (!ReferenceEquals(_docs.Verduras, verduras)) _docs.Verduras = verduras;
                     return empresas.SelectMany(e => _docs.Listar(pasta!, e.Cnpj)
                             .Select(l => varias ? l with { Empresa = e.Curto } : l))
+                        .Concat(_docs.Listar(pasta!, CopiaPortal.CaixaSemFilial)
+                            .Where(l => l.Situacao == CopiaPortal.Situacao)
+                            .Select(l => l with { Empresa = CopiaPortal.CaixaSemFilial }))
                         .OrderByDescending(l => l.Data).ToList();
                 }
             });
@@ -1000,6 +1005,7 @@ public sealed class MainForm : Form
             cbEmpresa.Items.Clear();
             cbEmpresa.Items.Add("Todas as empresas");
             foreach (var e in empresas) cbEmpresa.Items.Add(e.Curto);
+            if (linhas.Any(l => l.Empresa == CopiaPortal.CaixaSemFilial)) cbEmpresa.Items.Add(CopiaPortal.CaixaSemFilial);
             cbEmpresa.SelectedIndex = sel >= 0 && sel < cbEmpresa.Items.Count ? sel : 0;
         }
         finally
@@ -1007,9 +1013,9 @@ public sealed class MainForm : Form
             cbEmpresa.EndUpdate();
             _atualizandoEmpresas = false;
         }
-        cbEmpresa.Visible = varias;
+        cbEmpresa.Visible = cbEmpresa.Items.Count > 2;
         foreach (DataGridViewColumn c in grid.Columns)
-            if (c.DataPropertyName == nameof(LinhaDoc.Empresa)) c.Visible = varias;
+            if (c.DataPropertyName == nameof(LinhaDoc.Empresa)) c.Visible = cbEmpresa.Visible;
         AplicarFiltro();
     }
 

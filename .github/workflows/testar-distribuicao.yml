@@ -1,7 +1,7 @@
 name: Teste isolado da distribuição
 on:
   push:
-    branches: [fix/distribuicao-656-conservadora, fix/portal-download-verificado]
+    branches: [fix/distribuicao-656-conservadora, fix/portal-download-verificado, fix/portal-sem-selecao-filial]
 permissions:
   contents: read
 jobs:
@@ -28,12 +28,12 @@ jobs:
         run: |
           dotnet publish src/PradoNFe.App/PradoNFe.App.csproj --configuration Release -o "$env:RUNNER_TEMP/preparado"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip"
-          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip" | Select-Object Name, Length
-          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-portal.zip"
+          Compress-Archive -Path "$env:RUNNER_TEMP/preparado/PradoNFe.exe" -DestinationPath "$env:RUNNER_TEMP/PradoNFe-teste-portal-sem-filial.zip"
+          Get-Item "$env:RUNNER_TEMP/PradoNFe-teste-portal-sem-filial.zip" | Select-Object Name, Length
+          Get-FileHash "$env:RUNNER_TEMP/PradoNFe-teste-portal-sem-filial.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: PradoNFe-teste-portal
-          path: ${{ runner.temp }}/PradoNFe-teste-portal.zip
+          name: PradoNFe-teste-portal-sem-filial
+          path: ${{ runner.temp }}/PradoNFe-teste-portal-sem-filial.zip
           if-no-files-found: error
           retention-days: 7

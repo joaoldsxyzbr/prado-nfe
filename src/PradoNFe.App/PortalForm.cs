@@ -36,6 +36,7 @@ public sealed class PortalForm : Form
 
     /// <summary>Cópia de conferência salva nesta janela.</summary>
     public string? Salvo { get; private set; }
+    public bool SemFilial { get; private set; }
 
     public PortalForm(string thumbprint, Armazenamento arm, List<Empresa> empresas, string? chave)
     {
@@ -253,47 +254,15 @@ public sealed class PortalForm : Form
             if (new FileInfo(arquivo).Length > CopiaPortal.LimiteBytes)
                 throw new InvalidDataException("Arquivo do Portal acima do limite.");
             var copia = CopiaPortal.Ler(File.ReadAllBytes(arquivo), _chave);
-            var candidatas = copia.Candidatas(_empresas.Select(e => e.Cnpj));
-            var empresa = candidatas.Count == 1 ? _empresas.First(e => e.Cnpj == candidatas[0]) : EscolherEmpresa(candidatas);
-            if (empresa is null)
-            {
-                Status("Nenhuma filial confirmada. A cópia não foi importada.", Tema.Alerta);
-                return;
-            }
-
-            Salvo = copia.Salvar(_arm, empresa.Cnpj);
+            var filial = copia.FilialDestinataria(_empresas.Select(e => e.Cnpj));
+            Salvo = filial is null ? copia.SalvarSemFilial(_arm) : copia.Salvar(_arm, filial);
+            SemFilial = filial is null;
             _arm.Log($"Portal: {copia.Info.Chave} guardada para conferência em {Salvo}");
-            Status("Cópia de conferência salva. Não substitui o XML fiscal da SEFAZ.", Tema.Alerta);
+            Status(SemFilial ? "Cópia do Portal salva sem filial, para conferência. Não substitui o XML fiscal." :
+                "Cópia de conferência salva. Não substitui o XML fiscal da SEFAZ.", Tema.Alerta);
         }
         catch (Exception ex) { Status($"Erro ao salvar o XML: {ex.Message}", Tema.Erro); }
         finally { try { File.Delete(arquivo); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
-    }
-
-    Empresa? EscolherEmpresa(IReadOnlyList<string> candidatas)
-    {
-        var permitidas = _empresas.Where(e => candidatas.Count == 0 || candidatas.Contains(e.Cnpj)).ToList();
-        if (permitidas.Count == 0) return null;
-        using var escolha = new Form
-        {
-            Text = "Escolher filial para conferência", StartPosition = FormStartPosition.CenterParent,
-            ClientSize = new Size(470, 150), FormBorderStyle = FormBorderStyle.FixedDialog,
-            MinimizeBox = false, MaximizeBox = false, Padding = new Padding(12), Font = Tema.Fonte
-        };
-        using var lista = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
-        lista.Items.AddRange(permitidas.Select(e => (object)e.Rotulo).ToArray());
-        using var aviso = new Label
-        {
-            Text = "O XML não identifica uma única filial. Escolha onde guardar a cópia.",
-            Dock = DockStyle.Top, Height = 35
-        };
-        using var botoes = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft };
-        using var cancelar = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, AutoSize = true };
-        using var salvar = new Button { Text = "Guardar cópia", DialogResult = DialogResult.OK, Enabled = false, AutoSize = true };
-        lista.SelectedIndexChanged += (_, _) => salvar.Enabled = lista.SelectedIndex >= 0;
-        botoes.Controls.AddRange(new Control[] { cancelar, salvar });
-        escolha.Controls.AddRange(new Control[] { lista, aviso, botoes });
-        escolha.CancelButton = cancelar;
-        return escolha.ShowDialog(this) == DialogResult.OK && lista.SelectedIndex >= 0 ? permitidas[lista.SelectedIndex] : null;
     }
 
     void Status(string msg, Color cor)
