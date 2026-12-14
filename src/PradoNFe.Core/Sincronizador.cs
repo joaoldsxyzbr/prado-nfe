@@ -8,7 +8,7 @@ public sealed record ResultadoSincronizacao(
     int NovosEventos,
     int Lotes,
     string Mensagem,
-    DateTimeOffset? ProximaConsultaPermitida);
+    DateTimeOffset? ProximaConsultaPermitida, bool Interrompida = false);
 
 public sealed record ResultadoChave(bool Sucesso, bool Completo, string Mensagem, string? Caminho, int? CStat = null);
 
@@ -58,6 +58,7 @@ public sealed class Sincronizador
 
         int completos = 0, resumos = 0, eventos = 0, lotes = 0;
         string mensagem = "";
+        bool interrompida = false;
 
         while (lotes < MaxLotesPorExecucao && !ct.IsCancellationRequested)
         {
@@ -97,10 +98,17 @@ public sealed class Sincronizador
                             break;
                     }
                 }
+                var semAvanco = r.UltNsu <= est.UltNsu && r.UltNsu < r.MaxNsu;
                 if (r.UltNsu > est.UltNsu) est.UltNsu = r.UltNsu;
                 var fim = r.UltNsu >= r.MaxNsu;
-                if (fim) est.ProximaConsultaPermitida = agora + EsperaSemDocumentos;
+                if (fim || semAvanco) est.ProximaConsultaPermitida = agora + EsperaSemDocumentos;
                 _estado.Salvar();
+                if (semAvanco)
+                {
+                    interrompida = true;
+                    mensagem = $"resposta 138 sem avanço do NSU; busca interrompida para não repetir a consulta. Aguarde até {est.ProximaConsultaPermitida:HH:mm}";
+                    break;
+                }
                 if (fim) { mensagem = "em dia"; break; }
                 continue;
             }
@@ -132,9 +140,15 @@ public sealed class Sincronizador
         if (lotes >= MaxLotesPorExecucao && mensagem == "")
             mensagem = "limite de lotes desta execução atingido; continua na próxima";
 
+        if (ct.IsCancellationRequested && mensagem == "")
+        {
+            interrompida = true;
+            mensagem = "tempo da busca terminou; nenhum novo lote foi solicitado depois da chamada em andamento";
+        }
+
         var resumo = $"{tipo}: {completos} XML completos, {resumos} resumos, {eventos} eventos novos ({mensagem}).";
         progresso?.Report(resumo);
-        return new(tipo, true, completos, resumos, eventos, lotes, resumo, est.ProximaConsultaPermitida);
+        return new(tipo, lotes > 0, completos, resumos, eventos, lotes, resumo, est.ProximaConsultaPermitida, interrompida);
     }
 
     /// <summary>
@@ -230,9 +244,6 @@ public sealed class Sincronizador
             : new(true, true, "XML completo baixado.", caminho, r.CStat);
     }
 
-    bool JaTemCompleto(string cnpj, DocSalvo resumo)
-    {
-        var info = resumo.Info with { Categoria = CategoriaDoc.Completo, Raiz = "nfeProc" };
-        return File.Exists(_arm.CaminhoPara(cnpj, TipoDoc.NFe, info, new DocDistribuido(0, "", "")));
-    }
+    bool JaTemCompleto(string cnpj, DocSalvo resumo) =>
+        resumo.Info.Chave is { } chave && _arm.ProcurarCompleto(cnpj, chave) is not null;
 }

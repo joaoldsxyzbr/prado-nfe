@@ -67,6 +67,43 @@ public class SincronizadorTests : IDisposable
         Assert.True(s2.Sincronizar(Cnpj, 35, TipoDoc.NFe).Consultou);
     }
 
+    [Theory]
+    [InlineData(TipoDoc.NFe, 10)]
+    [InlineData(TipoDoc.CTe, 9)]
+    public void Retorno_138_sem_avanco_para_sem_repetir_o_cursor(TipoDoc tipo, int devolvido)
+    {
+        var (s, _, e) = Criar();
+        e.Obter(Cnpj, tipo).UltNsu = 10;
+        _sefaz.Fila.Enqueue(new(138, "Docs", devolvido, 20, Array.Empty<DocDistribuido>()));
+        _sefaz.Fila.Enqueue(new(656, "Não deve chegar aqui", 0, 0, Array.Empty<DocDistribuido>()));
+
+        var r = s.Sincronizar(Cnpj, 35, tipo);
+
+        Assert.Single(_sefaz.Chamadas);
+        Assert.Equal(10, e.Obter(Cnpj, tipo).UltNsu);
+        Assert.Equal(_agora.AddHours(1), r.ProximaConsultaPermitida);
+        Assert.Contains("sem avanço", r.Mensagem);
+        _agora = _agora.AddMinutes(59);
+        var (reaberto, _, estado) = Criar();
+        Assert.False(reaberto.Sincronizar(Cnpj, 35, tipo).Consultou);
+        Assert.Equal(10, estado.Obter(Cnpj, tipo).UltNsu);
+        Assert.Single(_sefaz.Chamadas);
+    }
+
+    [Fact]
+    public void Limite_durante_resposta_grava_o_lote_atual_e_nao_inicia_outro()
+    {
+        using var limite = new CancellationTokenSource();
+        var (s, a, _) = Criar();
+        _sefaz.AntesDaResposta = limite.Cancel;
+        _sefaz.Fila.Enqueue(new(138, "Docs", 1, 2, new[] { new DocDistribuido(1, "procNFe_v4.00.xsd", NfeProc(ChaveA)) }));
+        var r = s.Sincronizar(Cnpj, 35, TipoDoc.NFe, ct: limite.Token);
+        Assert.True(r.Interrompida);
+        Assert.Single(_sefaz.Chamadas);
+        Assert.Equal(1, new EstadoStore(a.PastaInterna).Obter(Cnpj, TipoDoc.NFe).UltNsu);
+        Assert.NotNull(a.ProcurarCompleto(Cnpj, ChaveA));
+    }
+
     [Fact]
     public void Erro_656_bloqueia_por_uma_hora()
     {
@@ -179,8 +216,9 @@ public class SincronizadorTests : IDisposable
         public List<long> Chamadas { get; } = new();
         public RespostaEvento RespostaCiencia { get; set; } = new(135, "ok", null);
         public Exception? ErroCiencia { get; set; }
+        public Action? AntesDaResposta { get; set; }
 
-        public RespostaDistribuicao DistribuicaoNFe(string cnpj, int codigoUf, long ultNsu) { Chamadas.Add(ultNsu); return Fila.Dequeue(); }
+        public RespostaDistribuicao DistribuicaoNFe(string cnpj, int codigoUf, long ultNsu) { Chamadas.Add(ultNsu); AntesDaResposta?.Invoke(); return Fila.Dequeue(); }
         public RespostaDistribuicao DistribuicaoCTe(string cnpj, int codigoUf, long ultNsu) { Chamadas.Add(ultNsu); return Fila.Dequeue(); }
         public RespostaDistribuicao ConsultaChaveNFe(string cnpj, int codigoUf, string chave) { Chamadas.Add(-1); return Fila.Dequeue(); }
         public RespostaEvento CienciaDaOperacao(string cnpj, string chave) => ErroCiencia is null ? RespostaCiencia : throw ErroCiencia;

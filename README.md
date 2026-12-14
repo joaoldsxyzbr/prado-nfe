@@ -13,11 +13,9 @@ usando o certificado digital instalado no próprio PC. É uma alternativa enxuta
 1. Abra o `PradoNFe.exe` no PC onde o certificado está instalado.
 2. Em **Configurações**: escolha o certificado, a pasta dos XMLs e cadastre as **empresas** (matriz e filiais).
    A SEFAZ entrega notas por CNPJ completo; o certificado da matriz consulta filiais de mesma raiz.
-3. **Buscar notas novas** (F5) consulta todas as empresas, NF-e e CT-e, cada CNPJ com sua própria espera.
-4. **Chave de acesso**: cole a chave e clique em **Consultar**. O XML vai para a pasta escolhida (o caminho aparece na tela) e você decide: Abrir DANFE, Abrir pasta, Salvar XML como ou Salvar PDF como. Se não vier pela SEFAZ, use **Pelo portal...**.
-5. **Várias chaves...** (Ctrl+Shift+L): cole uma lista de chaves; o programa baixa uma a uma em ritmo seguro
-   e gera os PDFs de uma vez.
-6. Na lista, selecione várias notas (Ctrl/Shift) para gerar todos os PDFs de uma vez.
+3. Na tela inicial, cole uma ou várias chaves e clique em **Consultar** (Ctrl+Enter). Chaves repetidas entram uma vez. O aplicativo procura primeiro na pasta dos XMLs; se encontrar os arquivos, não consulta a SEFAZ. Notas disponíveis podem ser abertas em DANFE/DACTE ou exportadas pela seleção da tabela de resultados. Para uma chave individual, **Pelo portal** continua disponível.
+4. Em **Notas salvas**, confira os XMLs já baixados e use os filtros. Nessa tela, **Buscar notas novas** (F5) consulta as empresas cadastradas, respeitando as esperas da SEFAZ.
+5. Selecione várias notas (Ctrl/Shift) para exportar XML ou gerar PDFs em lote sem travar a janela.
 
 Organização da pasta:
 
@@ -47,10 +45,10 @@ No DANFE desses fornecedores, cada item ganha o **código interno da loja** emba
 |---|---|---|
 | 1. NSU | Consulta a Distribuição DF-e (Ambiente Nacional) a partir do último NSU, para NF-e e CT-e. | Automática. |
 | 2. Chave | "Baixar por chave": consulta uma NF-e pela chave de acesso (`consChNFe`). | Só NF-e: a SEFAZ não oferece consulta de CT-e por chave nesse serviço. |
-| 3. Portal | Navegador embutido (Edge/WebView2) no portal nacional, com o certificado do Windows; o captcha é seu. O XML de "Download do documento" é salvo sozinho. | Experimental. Se o XML vier sem assinatura, a lista mostra "Via portal (sem assinatura)": serve para conferir, não para escriturar. CT-e no portal só mostra os dados. |
+| 3. Portal | Navegador embutido (Edge/WebView2) com certificado do Windows. Resolva o hCaptcha e clique em **Continuar** manualmente. Se a página de resultado for reconhecida, o app tenta baixar e mantém o botão manual disponível. | O XML é salvo em `Portal/<chave>.xml`, sem escolher filial. É uma cópia de conferência, não o XML fiscal da SEFAZ. Cópias antigas não são movidas. |
 
 **Ciência da Operação:** quando a SEFAZ entrega só o resumo de uma NF-e, o programa registra a Ciência da
-Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes. Dá para desligar.
+Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes. Dá para desligar em Configurações, tanto para a busca geral quanto para a consulta por chave.
 
 **Regra anti-656:** quando a SEFAZ responde "nenhum documento" (137) ou o NSU chega ao máximo, o programa
 só consulta de novo depois de 1 hora. Essa espera fica gravada em `estado.json` e é respeitada mesmo se o
@@ -61,6 +59,13 @@ O programa usa no máximo 18 por hora por CNPJ (controle em `_prado/cota-chave.j
 e para tudo no primeiro 656. O que faltar fica marcado para continuar depois.
 
 **Limite da SEFAZ:** a distribuição só entrega documentos dos últimos ~90 dias.
+
+## Responsividade da interface
+
+- A lista de XMLs é carregada em segundo plano; a interface troca a tabela quando os dados estão prontos. Os metadados e a observação de verdureiros usam uma única leitura do XML.
+- O filtro de texto atualiza a tabela depois de uma pausa breve na digitação; Enter aplica na hora.
+- DANFE e DACTE são gerados em segundo plano. Pedidos de PDF das duas janelas entram numa fila interna, sem executar dois renders concorrentes.
+- O teste do Windows roda o executável portátil com XMLs fictícios, verifica que a janela processa eventos durante leituras e PDFs demorados, confere filtro e dois PDFs em sequência. Ele não consulta a SEFAZ nem usa certificado real.
 
 ## Desenvolvimento
 

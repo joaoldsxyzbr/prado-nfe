@@ -6,7 +6,7 @@
     <AssemblyName>PradoNFe</AssemblyName>
     <RootNamespace>PradoNFe.App</RootNamespace>
     <Product>Prado NF-e</Product>
-    <Version>0.0.5</Version>
+    <Version>0.0.6</Version>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
     <!-- .exe portátil: um arquivo só, com o .NET embutido -->
@@ -19,6 +19,7 @@
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="portal-download.js" LogicalName="portal-download.js" />
     <!-- Layouts do DANFE/DACTE embutidos no .exe (no .exe único a biblioteca não acha os .frx no disco) -->
     <EmbeddedResource Include="../../lib/zeusfiscal/NFe.Danfe.Base/NFe/NFeRetrato.frx" LogicalName="frx.NFeRetrato.frx" />
     <EmbeddedResource Include="../../lib/zeusfiscal/CTe.Dacte.Base/CTe/CTeRetrato.frx" LogicalName="frx.CTeRetrato.frx" />

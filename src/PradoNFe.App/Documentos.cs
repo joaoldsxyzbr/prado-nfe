@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Xml.Linq;
 using CTe.Dacte.Base;
 using CTe.Dacte.OpenFast;
 using DFe.Utils;
@@ -27,12 +28,9 @@ public sealed class Documentos
 
     HashSet<string> _portal = new();
 
-    /// <summary>Chaves salvas pelo portal sem assinatura (lista em _prado/portal.txt).</summary>
-    public static string ArquivoPortal(string raiz) => Path.Combine(raiz, "_prado", "portal.txt");
-
     public List<LinhaDoc> Listar(string raiz, string cnpj)
     {
-        var portal = File.Exists(ArquivoPortal(raiz)) ? File.ReadAllLines(ArquivoPortal(raiz)).Select(l => l.Trim()).Where(l => l.Length == 44).ToHashSet() : new();
+        var portal = Armazenamento.LerMarcacoesPortalLegado(raiz);
         if (!portal.SetEquals(_portal)) { _portal = portal; _cache.Clear(); }
         var linhas = new List<LinhaDoc>();
         foreach (var tipo in new[] { "NFe", "CTe" })
@@ -44,7 +42,22 @@ public sealed class Documentos
             foreach (var mes in Directory.EnumerateDirectories(dir))
             {
                 foreach (var arq in Directory.EnumerateFiles(mes, "*.xml"))
-                    if (Ler(arq, tipo, "XML completo") is { } l) { linhas.Add(l); if (l.Chave is not null) completos.Add(l.Chave); }
+                {
+                    var situacao = _portal.Contains(Path.GetFileNameWithoutExtension(arq)) ? CopiaPortal.Situacao : "XML completo";
+                    if (Ler(arq, tipo, situacao) is { } l)
+                    {
+                        linhas.Add(l);
+                        if (l.Chave is not null && situacao == "XML completo") completos.Add(l.Chave);
+                    }
+                }
+                var sefaz = Path.Combine(mes, Armazenamento.PastaSefaz);
+                if (Directory.Exists(sefaz))
+                    foreach (var arq in Directory.EnumerateFiles(sefaz, "*.xml"))
+                        if (Ler(arq, tipo, "XML completo") is { } l) { linhas.Add(l); if (l.Chave is not null) completos.Add(l.Chave); }
+                var conferencia = Path.Combine(mes, CopiaPortal.Pasta);
+                if (Directory.Exists(conferencia))
+                    foreach (var arq in Directory.EnumerateFiles(conferencia, "*.xml"))
+                        if (Ler(arq, tipo, CopiaPortal.Situacao) is { } l) linhas.Add(l);
             }
             foreach (var mes in Directory.EnumerateDirectories(dir))
             {
@@ -64,15 +77,15 @@ public sealed class Documentos
         if (_cache.TryGetValue(arq, out var c) && c.Mtime == mtime) return c.Linha;
         try
         {
-            var i = InfoXml.Ler(File.ReadAllText(arq));
+            var doc = XDocument.Load(arq);
+            var i = InfoXml.Ler(doc);
             var sit = i.CSitNFe == "3" ? "Cancelada (resumo)" : situacao;
             string? obs = null;
             if (_verduras is not null && tipo == "NFe" && situacao == "XML completo"
-                && ResumoVerduras(arq, _verduras) is { } rv)
+                && ResumoVerduras(doc, _verduras) is { } rv)
                 obs = rv.NaoMapeados == 0 ? $"Verduras {rv.Mapeados}/{rv.Total}" : $"Verduras {rv.Mapeados}/{rv.Total} (falta código)";
-            // Baixado pelo portal sem a assinatura original: serve para conferir, não para escriturar.
-            if (situacao == "XML completo" && i.Chave is not null && _portal.Contains(i.Chave))
-                obs = obs is null ? "Via portal (sem assinatura)" : obs + " · via portal";
+            if (situacao == CopiaPortal.Situacao)
+                obs = "Cópia de conferência, não substitui o XML fiscal";
             var l = new LinhaDoc(tipo, i.Data?.LocalDateTime, i.Numero, i.Emitente, i.CnpjEmitente, i.Valor, sit, i.Chave, arq, obs);
             _cache[arq] = (mtime, l);
             return l;
@@ -94,20 +107,46 @@ public sealed class Documentos
         Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
     }
 
+    // As duas janelas compartilham os layouts temporários e o renderizador de PDF.
+    static readonly SemaphoreSlim FilaPdf = new(1, 1);
+
+    internal static async Task<string> GerarPdfAsync(string caminhoXml, string? destino, Verduras? verduras, Action? antes = null, bool previaInternaNfe = false)
+    {
+        await FilaPdf.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                antes?.Invoke();
+                return GerarPdf(caminhoXml, destino, verduras, previaInternaNfe);
+            }).ConfigureAwait(false);
+        }
+        finally { FilaPdf.Release(); }
+    }
+
     /// <summary>Gera o PDF e devolve o caminho. Se destino for nulo, usa a pasta temporária.</summary>
-    public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null)
+    public static string GerarPdf(string caminhoXml, string? destino = null, Verduras? verduras = null, bool previaInternaNfe = false)
     {
         var xml = File.ReadAllText(caminhoXml);
         var info = InfoXml.Ler(xml);
         var dir = Path.Combine(Path.GetTempPath(), "PradoNFe");
         Directory.CreateDirectory(dir);
-        var pdf = destino ?? Path.Combine(dir, $"{info.Chave ?? Path.GetFileNameWithoutExtension(caminhoXml)}.pdf");
+        var previa = previaInternaNfe && info.Tipo == TipoDoc.NFe;
+        var sufixo = previa ? "-previa-interna" : "";
+        var pdf = destino ?? Path.Combine(dir, $"{info.Chave ?? Path.GetFileNameWithoutExtension(caminhoXml)}{sufixo}.pdf");
 
         if (info.Tipo == TipoDoc.NFe)
         {
             var proc = FuncoesXml.XmlStringParaClasse<NFe.Classes.nfeProc>(xml);
             AplicarVerduras(proc, verduras); // só no DANFE em memória; o XML salvo não muda
-            new DanfeFrNfe(proc, new ConfiguracaoDanfeNfe(), "Prado NF-e", Layout("NFeRetrato.frx")).ExportarPdf(pdf);
+            var cultura = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+                var config = new ConfiguracaoDanfeNfe(duasLinhas: true);
+                new DanfeFrNfe(proc, config, "Prado NF-e", Layout("NFeRetrato.frx", previa)).ExportarPdf(pdf);
+            }
+            finally { System.Globalization.CultureInfo.CurrentCulture = cultura; }
         }
         else
         {
@@ -132,10 +171,15 @@ public sealed class Documentos
     /// <summary>Resumo para a lista: "Verduras 12/14" (null se o emitente não é verdureiro).</summary>
     public static ResumoVerduras? ResumoVerduras(string caminhoXml, Verduras verduras)
     {
+        try { return ResumoVerduras(XDocument.Load(caminhoXml), verduras); }
+        catch { return null; }
+    }
+
+    static ResumoVerduras? ResumoVerduras(XDocument doc, Verduras verduras)
+    {
         try
         {
-            var doc = System.Xml.Linq.XDocument.Load(caminhoXml);
-            System.Xml.Linq.XElement? E(System.Xml.Linq.XElement? x, string n) => x?.Elements().FirstOrDefault(e => e.Name.LocalName == n);
+            XElement? E(XElement? x, string n) => x?.Elements().FirstOrDefault(e => e.Name.LocalName == n);
             var inf = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "infNFe");
             var emit = E(inf, "emit");
             var itens = inf?.Elements().Where(e => e.Name.LocalName == "det")
@@ -146,14 +190,20 @@ public sealed class Documentos
     }
 
     /// <summary>Extrai o layout .frx embutido para a pasta temporária e devolve o caminho.</summary>
-    static string Layout(string nome)
+    static string Layout(string nome, bool previaInterna = false)
     {
-        var destino = Path.Combine(Path.GetTempPath(), "PradoNFe", "layouts", nome);
+        var arquivo = previaInterna ? "NFeRetrato-PreviaInterna.frx" : nome;
+        var destino = Path.Combine(Path.GetTempPath(), "PradoNFe", "layouts", arquivo);
         Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
         using var src = typeof(Documentos).Assembly.GetManifestResourceStream("frx." + nome)
             ?? throw new InvalidOperationException($"Layout {nome} não encontrado no programa.");
         using var dst = File.Create(destino);
-        src.CopyTo(dst);
+        if (nome != "NFeRetrato.frx") { src.CopyTo(dst); return destino; }
+
+        var modelo = XDocument.Load(src, LoadOptions.PreserveWhitespace);
+        DanfeLayoutEmpresa.Aplicar(modelo);
+        if (previaInterna) DanfeLayoutEmpresa.AplicarPreviaInterna(modelo);
+        modelo.Save(dst, SaveOptions.DisableFormatting);
         return destino;
     }
 }
