@@ -45,7 +45,7 @@ No DANFE desses fornecedores, cada item ganha o **código interno da loja** emba
 |---|---|---|
 | 1. NSU | Consulta a Distribuição DF-e (Ambiente Nacional) a partir do último NSU, para NF-e e CT-e. | Automática. |
 | 2. Chave | "Baixar por chave": consulta uma NF-e pela chave de acesso (`consChNFe`). | Só NF-e: a SEFAZ não oferece consulta de CT-e por chave nesse serviço. |
-| 3. Portal | Navegador embutido (Edge/WebView2) no portal nacional, com o certificado do Windows; o captcha é seu. O XML de "Download do documento" é guardado como cópia de conferência, separado do original. Se a filial não for inequívoca, escolha antes de importar. | Experimental. A pasta `conferencia` não conta como XML fiscal, independentemente de o arquivo conter uma tag de assinatura. O original da SEFAZ continua separado; cópias legadas marcadas não são movidas. CT-e no portal só mostra os dados. |
+| 3. Portal | Navegador embutido (Edge/WebView2) com certificado do Windows. Resolva o hCaptcha e clique em **Continuar** manualmente. Se a página de resultado for reconhecida, o app tenta baixar e mantém o botão manual disponível. | O XML é salvo em `Portal/<chave>.xml`, sem escolher filial. É uma cópia de conferência, não o XML fiscal da SEFAZ. Cópias antigas não são movidas. |
 
 **Ciência da Operação:** quando a SEFAZ entrega só o resumo de uma NF-e, o programa registra a Ciência da
 Operação (evento 210210) e o XML completo passa a vir nas consultas seguintes. Dá para desligar em Configurações, tanto para a busca geral quanto para a consulta por chave.
