@@ -18,15 +18,12 @@ internal sealed class PortalFilialForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
         ShowInTaskbar = false;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
         AutoScaleMode = AutoScaleMode.Font;
         Font = escalaTeste == 1f ? Tema.Fonte : new Font(Tema.Fonte.FontFamily, Tema.Fonte.Size * escalaTeste);
         var corpo = new TableLayoutPanel
         {
-            ColumnCount = 1, RowCount = 3, Dock = DockStyle.Top, AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(U(16)),
-            MinimumSize = new Size(U(460), 0), TabIndex = 0
+            ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill,
+            Padding = new Padding(U(16)), TabIndex = 0
         };
         corpo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (var i = 0; i < 3; i++) corpo.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -54,6 +51,12 @@ internal sealed class PortalFilialForm : Form
         corpo.Controls.Add(Aviso, 0, 0);
         corpo.Controls.Add(Lista, 0, 1);
         corpo.Controls.Add(rodape, 0, 2);
+        // Primeiro determine a área útil pela fonte, quebra de linha e tamanho real dos controles.
+        // Não deixe o Form deduzir a altura de controles ancorados, que podem medir zero no primeiro layout.
+        var texto = TextRenderer.MeasureText(Aviso.Text, Font, new Size(U(430), int.MaxValue), TextFormatFlags.WordBreak);
+        var altura = texto.Height + Aviso.Margin.Vertical + Lista.PreferredHeight + Lista.Margin.Vertical
+            + rodape.GetPreferredSize(new Size(U(430), 0)).Height + corpo.Padding.Vertical;
+        ClientSize = new Size(U(480), Math.Max(U(180), altura + U(8)));
         Controls.Add(corpo);
         AcceptButton = Guardar;
         CancelButton = Cancelar;

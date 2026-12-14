@@ -25,6 +25,8 @@ internal static class PortalFilialSmoke
                     {
                         var caixas = new[] { (Control)form.Aviso, form.Lista, form.Guardar, form.Cancelar };
                         var areas = caixas.Select(c => form.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))).ToArray();
+                        linhas.Add($"Escala {escala:P0}: cliente={form.ClientRectangle}; " +
+                            string.Join("; ", caixas.Select((c, i) => $"{c.GetType().Name}: {areas[i]} visível={c.Visible}")));
                         Conferir(caixas.All(c => c.Visible) && areas.All(form.ClientRectangle.Contains), "controles visíveis e internos");
                         for (var i = 0; i < areas.Length; i++)
                             for (var j = i + 1; j < areas.Length; j++)
