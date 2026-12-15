@@ -6,7 +6,7 @@
     <AssemblyName>PradoNFe</AssemblyName>
     <RootNamespace>PradoNFe.App</RootNamespace>
     <Product>Prado NF-e</Product>
-    <Version>0.0.7</Version>
+    <Version>0.0.8</Version>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <!-- WFO1000: a interface é montada 100% em código, não há .Designer.cs para serializar -->
     <NoWarn>$(NoWarn);SYSLIB0014;CA1416;WFO1000</NoWarn>
