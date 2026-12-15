@@ -11,6 +11,8 @@
     <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
     <!-- .exe portátil: um arquivo só, com o .NET embutido -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Piso do advisory GHSA-jhxf-6qff-p2jg (DoS): o SDK 10.0.4xx ainda resolve o pack 10.0.15 -->
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
