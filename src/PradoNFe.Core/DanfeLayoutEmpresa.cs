@@ -25,6 +25,22 @@ public static class DanfeLayoutEmpresa
 
     public static void Aplicar(XDocument modelo)
     {
+        // O script do leiaute cita System.Windows.Forms, que não é referenciável pelo compilador
+        // do FastReport dentro do pacote autocontido; o DANFE não usa tipo de formulário nenhum.
+        if (modelo.Descendants("ScriptText").FirstOrDefault() is { } script &&
+            script.Value.Contains("using System.Windows.Forms;", StringComparison.Ordinal))
+        {
+            script.Value = string.Join("\n", script.Value.Split('\n')
+                .Where(l => l.Trim() != "using System.Windows.Forms;"));
+        }
+        if (modelo.Root is { } raiz && (string?)raiz.Attribute("ReferencedAssemblies") is { } refs &&
+            refs.Contains("System.Windows.Forms.dll", StringComparison.Ordinal))
+        {
+            raiz.SetAttributeValue("ReferencedAssemblies", string.Join("\r\n", refs.Split('\n')
+                .Select(l => l.Trim('\r', ' '))
+                .Where(l => l.Length > 0 && l != "System.Windows.Forms.dll")));
+        }
+
         XElement? Objeto(string id) => modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id);
 
         void Configurar(string id, params (string Nome, string Valor)[] atributos)
