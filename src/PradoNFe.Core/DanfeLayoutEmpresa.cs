@@ -25,6 +25,16 @@ public static class DanfeLayoutEmpresa
 
     public static void Aplicar(XDocument modelo)
     {
+        // No .NET 10 dentro do .exe único o FastReport não consegue resolver
+        // System.Windows.Forms na hora de compilar o script; o DANFE não usa tipos de formulário.
+        if (modelo.Root is { } raiz && (string?)raiz.Attribute("ReferencedAssemblies") is { } refs &&
+            refs.Contains("System.Windows.Forms.dll", StringComparison.Ordinal))
+        {
+            var mantidas = refs.Split('\n').Select(l => l.Trim('\r', ' '))
+                .Where(l => l.Length > 0 && l != "System.Windows.Forms.dll");
+            raiz.SetAttributeValue("ReferencedAssemblies", string.Join("\r\n", mantidas));
+        }
+
         XElement? Objeto(string id) => modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id);
 
         void Configurar(string id, params (string Nome, string Valor)[] atributos)
