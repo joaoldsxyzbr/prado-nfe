@@ -299,33 +299,9 @@ public sealed class MainForm : Form
     void ConfigurarGrid()
     {
         grid.Dock = DockStyle.Fill;
-        grid.ReadOnly = true;
-        grid.AllowUserToAddRows = grid.AllowUserToDeleteRows = grid.AllowUserToResizeRows = false;
-        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        grid.MultiSelect = true;
         grid.AutoGenerateColumns = false;
-        grid.RowHeadersVisible = false;
-        grid.BorderStyle = BorderStyle.None;
-        grid.BackgroundColor = Tema.Fundo;
-        grid.GridColor = Tema.Borda;
-        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-        grid.EnableHeadersVisualStyles = false;
-        grid.ColumnHeadersHeight = 36;
-        grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
-        {
-            BackColor = Tema.Fundo, ForeColor = Tema.TextoSuave, Font = Tema.FonteTitulo,
-            SelectionBackColor = Tema.Fundo, Padding = new Padding(6, 0, 6, 0),
-        };
-        grid.DefaultCellStyle = new DataGridViewCellStyle
-        {
-            BackColor = Tema.Fundo, ForeColor = Tema.Texto, SelectionBackColor = Tema.Selecao,
-            SelectionForeColor = Tema.Texto, Padding = new Padding(6, 0, 6, 0),
-        };
-        grid.AlternatingRowsDefaultCellStyle.BackColor = Tema.LinhaAlternada;
-        grid.RowTemplate.Height = 34;
-        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        grid.MultiSelect = true;
+        Tema.EstiloGrid(grid);
 
         grid.Columns.AddRange(
             Col("Emissão", nameof(LinhaDoc.Data), 14, "dd/MM/yyyy"),
@@ -648,7 +624,7 @@ public sealed class MainForm : Form
                         var r = await ComLimite(ct => s.Sincronizar(emp.Cnpj, emp.Uf, t, prog, ct));
                         if (r.Consultou) consultou++;
                         novos += r.NovosCompletos + r.NovosResumos;
-                        if (r.Interrompida || r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add($"{nome}{t}: {r.Mensagem}");
+                        if (r.Interrompida || r.Falhas > 0 || r.Mensagem.Contains("recusou") || r.Mensagem.Contains("656")) avisos.Add($"{nome}{t}: {r.Mensagem}");
                     }
                     catch (Exception ex) { avisos.Add($"{nome}{t}: {Explicar(ex)}"); prog.Report($"{nome}{t}: erro: {Explicar(ex)}"); }
                 }
@@ -795,13 +771,9 @@ public sealed class MainForm : Form
     void MontarResultadosConsulta()
     {
         gridConsulta.Dock = DockStyle.Fill;
-        gridConsulta.ReadOnly = true;
-        gridConsulta.AllowUserToAddRows = gridConsulta.AllowUserToDeleteRows = false;
-        gridConsulta.RowHeadersVisible = false;
-        gridConsulta.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         gridConsulta.MultiSelect = true;
-        gridConsulta.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        gridConsulta.EnableHeadersVisualStyles = false;
+        gridConsulta.AutoGenerateColumns = false;
+        Tema.EstiloGrid(gridConsulta);
         gridConsulta.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Chave", FillWeight = 47 });
         gridConsulta.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Resultado", FillWeight = 53 });
         gridConsulta.SelectionChanged += (_, _) => AtualizarAcoesConsulta();

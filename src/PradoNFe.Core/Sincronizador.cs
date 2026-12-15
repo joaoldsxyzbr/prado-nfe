@@ -8,7 +8,7 @@ public sealed record ResultadoSincronizacao(
     int NovosEventos,
     int Lotes,
     string Mensagem,
-    DateTimeOffset? ProximaConsultaPermitida, bool Interrompida = false);
+    DateTimeOffset? ProximaConsultaPermitida, bool Interrompida = false, int Falhas = 0);
 
 public sealed record ResultadoChave(bool Sucesso, bool Completo, string Mensagem, string? Caminho, int? CStat = null);
 
@@ -56,7 +56,7 @@ public sealed class Sincronizador
             return new(tipo, false, 0, 0, 0, 0, msg, prox);
         }
 
-        int completos = 0, resumos = 0, eventos = 0, lotes = 0;
+        int completos = 0, resumos = 0, eventos = 0, lotes = 0, falhas = 0;
         string mensagem = "";
         bool interrompida = false;
 
@@ -75,9 +75,20 @@ public sealed class Sincronizador
             if (r.CStat == 138)
             {
                 // Grava primeiro os XMLs e só depois avança o NSU: se cair no meio, nada se perde.
+                long? falhouNo = null;
                 foreach (var d in r.Documentos)
                 {
-                    var s = _arm.Salvar(cnpj, tipo, d);
+                    DocSalvo s;
+                    try { s = _arm.Salvar(cnpj, tipo, d); }
+                    catch (Exception ex)
+                    {
+                        // Uma nota que não grava não pode derrubar as outras: registra e segue.
+                        falhas++;
+                        falhouNo = falhouNo is { } anterior ? Math.Min(anterior, d.Nsu) : d.Nsu;
+                        _arm.Log($"{cnpj} {tipo} NSU {d.Nsu}: falha ao gravar ({ex.GetType().Name}: {ex.Message})");
+                        progresso?.Report($"{tipo}: falha ao gravar o NSU {d.Nsu}: {ex.Message}");
+                        continue;
+                    }
                     if (!s.Novo) continue;
                     switch (s.Info.Categoria)
                     {
@@ -99,6 +110,17 @@ public sealed class Sincronizador
                     }
                 }
                 var semAvanco = r.UltNsu <= est.UltNsu && r.UltNsu < r.MaxNsu;
+                if (falhouNo is { } parado)
+                {
+                    // Não passa do documento que falhou: ele volta na próxima consulta.
+                    var alvo = Math.Min(r.UltNsu, parado - 1);
+                    if (alvo > est.UltNsu) est.UltNsu = alvo;
+                    est.ProximaConsultaPermitida = agora + EsperaAposErro;
+                    _estado.Salvar();
+                    interrompida = true;
+                    mensagem = $"{falhas} documento(s) não puderam ser gravados; nova tentativa a partir do NSU {est.UltNsu + 1} após {est.ProximaConsultaPermitida:HH:mm}";
+                    break;
+                }
                 if (r.UltNsu > est.UltNsu) est.UltNsu = r.UltNsu;
                 var fim = r.UltNsu >= r.MaxNsu;
                 if (fim || semAvanco) est.ProximaConsultaPermitida = agora + EsperaSemDocumentos;
@@ -146,9 +168,11 @@ public sealed class Sincronizador
             mensagem = "tempo da busca terminou; nenhum novo lote foi solicitado depois da chamada em andamento";
         }
 
-        var resumo = $"{tipo}: {completos} XML completos, {resumos} resumos, {eventos} eventos novos ({mensagem}).";
+        var resumo = $"{tipo}: {completos} XML completos, {resumos} resumos, {eventos} eventos novos"
+            + (falhas > 0 ? $", {falhas} falha(s) ao gravar" : "")
+            + $" ({mensagem}).";
         progresso?.Report(resumo);
-        return new(tipo, lotes > 0, completos, resumos, eventos, lotes, resumo, est.ProximaConsultaPermitida, interrompida);
+        return new(tipo, lotes > 0, completos, resumos, eventos, lotes, resumo, est.ProximaConsultaPermitida, interrompida, falhas);
     }
 
     /// <summary>

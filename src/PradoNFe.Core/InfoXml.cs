@@ -79,7 +79,7 @@ public sealed record InfoXml(
             case "CTe":
                 return new InfoXml(raiz, CategoriaDoc.Completo, TipoDoc.CTe,
                     Chave: ChaveDoId(doc, "infCte", "CTe") ?? V("chCTe"),
-                    Data: Data("dhEmi"),
+                    Data: Data("dhEmi", "dEmi"),
                     null, null, null,
                     Emitente: VDentro("emit", "xNome"),
                     CnpjEmitente: VDentro("emit", "CNPJ") ?? VDentro("emit", "CPF"),
@@ -88,7 +88,7 @@ public sealed record InfoXml(
 
             case "resCTe":
                 return new InfoXml(raiz, CategoriaDoc.Resumo, TipoDoc.CTe,
-                    Chave: V("chCTe"), Data: Data("dhEmi"), null, null, null,
+                    Chave: V("chCTe"), Data: Data("dhEmi", "dEmi"), null, null, null,
                     Emitente: V("xNome"), CnpjEmitente: V("CNPJ"), Valor: Dec(V("vTPrest")), Numero: null);
 
             case "procEventoCTe":
