@@ -69,7 +69,7 @@ e para tudo no primeiro 656. O que faltar fica marcado para continuar depois.
 
 ## Desenvolvimento
 
-- .NET 8 (app WinForms) + biblioteca [ZeusFiscal](https://github.com/Hercules-NET/ZeusFiscal) (LGPL-2.1)
+- .NET 10 (app WinForms) + biblioteca [ZeusFiscal](https://github.com/Hercules-NET/ZeusFiscal) (LGPL-2.1)
   como submódulo em `lib/zeusfiscal`, fixada num commit.
 - Compilar exige o SDK do .NET 10 (a biblioteca também gera net10.0).
 
