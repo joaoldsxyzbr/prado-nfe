@@ -25,17 +25,6 @@ public static class DanfeLayoutEmpresa
 
     public static void Aplicar(XDocument modelo)
     {
-        // No .NET 10 dentro do .exe único o FastReport compila o script do leiaute e não
-        // acha System.Windows.Forms em disco. O FastReport.Compat entrega esses tipos.
-        if (modelo.Root is { } raiz && (string?)raiz.Attribute("ReferencedAssemblies") is { } refs &&
-            refs.Contains("System.Windows.Forms.dll", StringComparison.Ordinal))
-        {
-            var trocadas = refs.Split('\n').Select(l => l.Trim('\r', ' '))
-                .Where(l => l.Length > 0)
-                .Select(l => l == "System.Windows.Forms.dll" ? "FastReport.Compat.dll" : l);
-            raiz.SetAttributeValue("ReferencedAssemblies", string.Join("\r\n", trocadas));
-        }
-
         XElement? Objeto(string id) => modelo.Descendants().FirstOrDefault(n => (string?)n.Attribute("Name") == id);
 
         void Configurar(string id, params (string Nome, string Valor)[] atributos)
