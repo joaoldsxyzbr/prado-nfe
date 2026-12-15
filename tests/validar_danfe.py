@@ -37,6 +37,11 @@ def preparar(origem, destino):
 
 
 def verificar(normal, verduras, lote):
+    for caminho in (normal, verduras, lote):
+        if Path(caminho).read_bytes()[:5] != b"%PDF-":
+            print(f"--- {caminho} nao e um PDF; conteudo bruto:")
+            print(Path(caminho).read_text(errors="replace")[:4000])
+            raise SystemExit(f"{caminho} nao e um PDF")
     from pypdf import PdfReader
     for caminho in (normal, verduras, lote):
         pdf = PdfReader(caminho)
