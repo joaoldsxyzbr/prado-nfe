@@ -29,4 +29,26 @@ public class InfoXmlTests
         var doDocumento = InfoXml.Ler(System.Xml.Linq.XDocument.Load(caminho));
         Assert.Equal(doTexto, doDocumento);
     }
+
+    [Fact]
+    public void Le_data_de_cte_3_00_que_usa_dEmi()
+    {
+        const string chave = "35261211222333000181570010000012341000012345";
+        var xml =
+            "<cteProc xmlns=\"http://www.portalfiscal.inf.br/cte\" versao=\"3.00\"><CTe>" +
+            $"<infCte Id=\"CTe{chave}\" versao=\"3.00\"><ide><nCT>1234</nCT><dEmi>2026-12-05</dEmi></ide>" +
+            "<emit><CNPJ>11222333000181</CNPJ><xNome>TRANSPORTADORA EXEMPLO</xNome></emit>" +
+            "<vPrest><vTPrest>500.00</vTPrest></vPrest></infCte></CTe></cteProc>";
+
+        var i = InfoXml.Ler(xml);
+
+        Assert.Equal(CategoriaDoc.Completo, i.Categoria);
+        Assert.Equal(TipoDoc.CTe, i.Tipo);
+        Assert.Equal(chave, i.Chave);
+        Assert.Equal("1234", i.Numero);
+        Assert.NotNull(i.Data);
+        Assert.Equal(2026, i.Data!.Value.Year);
+        Assert.Equal(12, i.Data.Value.Month);
+        Assert.Equal(5, i.Data.Value.Day);
+    }
 }

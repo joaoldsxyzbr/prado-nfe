@@ -80,6 +80,36 @@ static class Tema
     public static Label Suave(string t = "") => new() { Text = t, AutoSize = true, Tag = PapelSuave };
     public static Control Espaco() => new Panel { Height = 12, Width = 1 };
 
+    /// <summary>Aparência comum das grades: cabeçalho, linhas alternadas, altura das linhas e bordas.</summary>
+    public static void EstiloGrid(DataGridView g)
+    {
+        g.ReadOnly = true;
+        g.AllowUserToAddRows = g.AllowUserToDeleteRows = g.AllowUserToResizeRows = false;
+        g.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        g.RowHeadersVisible = false;
+        g.BorderStyle = BorderStyle.None;
+        g.BackgroundColor = Fundo;
+        g.GridColor = Borda;
+        g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        g.EnableHeadersVisualStyles = false;
+        g.ColumnHeadersHeight = 36;
+        g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        g.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+        {
+            BackColor = Fundo, ForeColor = TextoSuave, Font = FonteTitulo,
+            SelectionBackColor = Fundo, Padding = new Padding(6, 0, 6, 0),
+        };
+        g.DefaultCellStyle = new DataGridViewCellStyle
+        {
+            BackColor = Fundo, ForeColor = Texto, SelectionBackColor = Selecao,
+            SelectionForeColor = Texto, Padding = new Padding(6, 0, 6, 0),
+        };
+        g.AlternatingRowsDefaultCellStyle.BackColor = LinhaAlternada;
+        g.RowTemplate.Height = 34;
+        g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+    }
+
     /// <summary>Pinta a janela e todos os controles com a paleta atual (chamar ao abrir e ao trocar de modo).</summary>
     public static void Aplicar(Form f)
     {

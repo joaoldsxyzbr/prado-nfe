@@ -115,6 +115,31 @@ public class SincronizadorTests : IDisposable
     }
 
     [Fact]
+    public void Falha_ao_gravar_uma_nota_nao_derruba_as_outras_e_nao_passa_o_nsu()
+    {
+        var (s, a, e) = Criar();
+        var doc = new DocDistribuido(50, "procNFe_v4.00.xsd", NfeProc(ChaveA));
+        var alvo = a.CaminhoPara(Cnpj, TipoDoc.NFe, InfoXml.Ler(doc.Xml), doc);
+        Directory.CreateDirectory(alvo + ".tmp"); // impede a gravação atômica só desta nota
+
+        _sefaz.Fila.Enqueue(new(138, "Docs", 51, 51, new[]
+        {
+            doc,
+            new DocDistribuido(51, "procNFe_v4.00.xsd", NfeProc(ChaveB)),
+        }));
+
+        var r = s.Sincronizar(Cnpj, 35, TipoDoc.NFe);
+
+        Assert.Equal(1, r.Falhas);
+        Assert.Equal(1, r.NovosCompletos);
+        Assert.Contains("não puderam ser gravados", r.Mensagem);
+        Assert.True(r.Interrompida);
+        Assert.True(File.Exists(Path.Combine(_dir, Cnpj, "NFe", "2026-12", ChaveB + ".xml")));
+        Assert.Equal(49, e.Obter(Cnpj, TipoDoc.NFe).UltNsu);
+        Assert.Equal(_agora.AddMinutes(15), r.ProximaConsultaPermitida);
+    }
+
+    [Fact]
     public void NFe_e_CTe_tem_controle_separado()
     {
         var (s, _, e) = Criar();
