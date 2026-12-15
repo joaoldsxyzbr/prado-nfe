@@ -8,7 +8,8 @@
     <Product>Prado NF-e</Product>
     <Version>0.0.7</Version>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-    <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
+    <!-- WFO1000: a interface é montada 100% em código, não há .Designer.cs para serializar -->
+    <NoWarn>$(NoWarn);SYSLIB0014;CA1416;WFO1000</NoWarn>
     <!-- .exe portátil: um arquivo só, com o .NET embutido -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <!-- Piso do advisory GHSA-jhxf-6qff-p2jg (DoS): o SDK 10.0.4xx ainda resolve o pack 10.0.15 -->
