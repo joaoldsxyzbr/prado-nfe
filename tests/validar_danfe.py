@@ -37,13 +37,6 @@ def preparar(origem, destino):
 
 
 def verificar(normal, verduras, lote):
-    for caminho in (normal, verduras, lote):
-        bruto = Path(caminho).read_bytes()
-        if not bruto.startswith(b"%PDF-"):
-            texto = bruto.decode("utf-8", "replace")
-            print(f"DUMP {caminho} {len(bruto)} bytes: " + " ".join(texto.split())[:1800], flush=True)
-            print(f"REPR {caminho}: {texto[:200]!r}", flush=True)
-            raise SystemExit(f"{caminho} nao e um PDF")
     from pypdf import PdfReader
     for caminho in (normal, verduras, lote):
         pdf = PdfReader(caminho)
