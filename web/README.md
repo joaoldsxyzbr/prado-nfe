@@ -79,3 +79,17 @@ Id, limite de 20 MB) fica no site, no momento de listar o acervo.
   errado. O site marca o arquivo quando o Id diverge do nome.
 - A consulta do site não consulta a SEFAZ: é acervo local ou Portal.
 - Branch de experimento: nada aqui altera o app em src/.
+
+## Releases da extensão
+
+O cabeçalho do site tem o botão "Baixar extensão", que leva para as Releases
+do repositório. O pacote é montado por workflow: ele compacta web/extensao em
+prado-nfe-extensao-1.0.0.zip e publica a release de tag extensao-v1.0.0.
+
+O workflow está pronto em .github/extensao-release.yml, fora de
+.github/workflows/ porque o conector usado para fazer commit não tem o escopo
+workflow (403 nesse caminho). Para ativar, mova o arquivo para
+.github/workflows/extensao.yml pelo editor do GitHub e faça o commit. Depois
+disso ele roda sozinho a cada push que toque em web/extensao/**, ou pelo
+botão "Run workflow". O zip mantém manifest.json na raiz: extraia e carregue
+a pasta em chrome://extensions.
