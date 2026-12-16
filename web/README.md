@@ -1,37 +1,49 @@
 # Experimento web: site e extensão (HTML, CSS e JS puro)
 
 Versão web do Prado NF-e sem dependências: um site estático e uma extensão de
-navegador. Este experimento substitui apenas o PortalForm, o fallback de
-conferência pelo Portal da SEFAZ. Ele não substitui os caminhos NSU e chave da
-Distribuição DF-e: navegador não acessa a chave privada do certificado e-CNPJ,
-então não há distDFeInt, consChNFe nem Ciência da Operação (evento 210210)
-nesta versão. O Portal entrega cópia de conferência, dentro da janela de cerca
-de 90 dias, e cópia nunca substitui o XML fiscal.
+navegador, só HTML, CSS e JS estrito. O site cobre a tela principal do app
+(consulta por chave e notas salvas, com prévia interna do DANFE) e a extensão
+cobre o PortalForm, o fallback de conferência pelo Portal da SEFAZ.
+
+O que continua fora do navegador: os caminhos NSU e chave da Distribuição
+DF-e exigem assinatura XML com a chave privada do certificado e-CNPJ, que o
+navegador não acessa. Não há distDFeInt, consChNFe nem Ciência da Operação
+(evento 210210) nesta versão. O Portal entrega cópia de conferência, dentro da
+janela de cerca de 90 dias, e cópia nunca substitui o XML fiscal.
 
 ## Site (web/site/)
 
 Abra web/site/index.html no navegador (funciona em file://) e aponte para a
-pasta do acervo:
+pasta do acervo. Duas visões, como o app:
 
-- lista os documentos com data, tipo, emitente, valor, status e pasta
-  (CNPJ/tipo/mês, seguindo o layout do app);
-- busca por chave de acesso (valida o dígito verificador), por trecho da chave
-  ou por nome do emitente/destinatário;
-- valida cada XML: rejeita HTML, exige Id="NFe(chave)" / Id="CTe(chave)"
-  coerente com o nome do arquivo e marca divergências;
-- resumo (resNFe/resCte), evento, cópia do Portal e arquivos acima de 20 MB
-  aparecem com status próprio.
+- Consulta por chave: uma ou várias chaves, em qualquer formato; duplicatas
+  são ignoradas e chaves com dígito verificador errado são recusadas sem
+  consultar nada. A busca é local, sem certificado e sem rede. Mostra status
+  por chave (completo, só resumo, cópia do Portal, evento, não encontrada)
+  com ações por linha: DANFE, XML (exporta o arquivo) e Detalhe. Para o que
+  não está no acervo, o botão Portal abre a consulta da SEFAZ com a chave
+  preenchida pela extensão, ou copia a chave e abre o Portal quando a
+  extensão não está disponível.
+- Notas salvas: lista do acervo com busca por chave, trecho da chave ou nome
+  do emitente/destinatário, resumo por status e detalhe por nota.
+- Prévia de DANFE (NF-e): leiaute em HTML e CSS puro, sem a banda
+  Transportador/Volumes e com cada página marcada como prévia interna, como
+  no app. "Imprimir / Salvar PDF" usa a impressão do navegador em A4. O
+  DACTE não faz parte do experimento.
 
-Sem servidor, sem build e sem bibliotecas. A pasta é lida com a File System
-Access API (Chrome/Edge) ou pelo seletor de pasta padrão do navegador.
+Validações herdadas do app: HTML é rejeitado, o Id do documento precisa
+conferir com a chave do nome do arquivo, limite de 20 MB por arquivo, e
+resumo, evento e cópia do Portal aparecem com status próprio.
 
 ## Extensão (web/extensao/)
 
 Carregue em chrome://extensions com "Modo do desenvolvedor" ativado, usando
-"Carregar sem compactação" e apontando para web/extensao/.
+"Carregar sem compactação" e apontando para web/extensao/. Para o botão
+Portal do site funcionar, ative também "Permitir acesso a URLs de arquivo"
+na página da extensão.
 
-Uso: cole a chave de 44 dígitos no popup e abra a consulta NF-e (ou o portal
-CT-e). A extensão:
+Uso: pelo popup, cole a chave e abra a consulta NF-e (ou o portal CT-e); ou
+direto do site, pelo botão Portal da consulta. A extensão:
 
 1. preenche a chave no campo do Portal; o captcha e o Continuar ficam com você;
 2. na página da nota, clica sozinha em "Download do documento" (só NF-e; no
@@ -48,8 +60,10 @@ Id, limite de 20 MB) fica no site, no momento de listar o acervo.
 
 - Sem assinatura XML: sem Distribuição DF-e, sem consulta por chave no
   serviço oficial e sem ciência da operação.
-- O download é renomeado com a chave atual guardada pela extensão; um download
-  manual no Portal com outra chave em uso pode receber o nome errado. O site
-  marca o arquivo quando o Id diverge do nome.
-- DANFE/DACTE não faz parte do experimento.
+- A prévia de DANFE é para conferência, marcada PRÉVIA INTERNA em cada
+  página; não é documento fiscal. DACTE fora do experimento.
+- O download é renomeado com a chave atual guardada pela extensão; um
+  download manual no Portal com outra chave em uso pode receber o nome
+  errado. O site marca o arquivo quando o Id diverge do nome.
+- A consulta do site não consulta a SEFAZ: é acervo local ou Portal.
 - Branch de experimento: nada aqui altera o app em src/.
