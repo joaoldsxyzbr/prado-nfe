@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Prado NF-e: Portal",
-  "version": "1.1.1",
-  "description": "Consulta o Portal da SEFAZ pela chave, entrega o XML à página e guarda a cópia em Prado/Portal/(chave).xml.",
-  "permissions": ["storage", "unlimitedStorage", "downloads"],
+  "version": "1.2.0",
+  "description": "Consulta o Portal da SEFAZ pela chave e entrega o XML ao site. Não baixa arquivo nem guarda cópia própria.",
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://nfe.fazenda.gov.br/*",
     "https://www.nfe.fazenda.gov.br/*",
@@ -25,12 +27,21 @@
         "https://cte.fazenda.gov.br/*",
         "https://www.cte.fazenda.gov.br/*"
       ],
-      "js": ["chave.js", "conteudo.js"],
+      "js": [
+        "chave.js",
+        "conteudo.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["file:///*", "https://pradonfe.joaolds.xyz.br/*"],
-      "js": ["chave.js", "ponte.js"],
+      "matches": [
+        "file:///*",
+        "https://pradonfe.joaolds.xyz.br/*"
+      ],
+      "js": [
+        "chave.js",
+        "ponte.js"
+      ],
       "run_at": "document_idle"
     }
   ]
