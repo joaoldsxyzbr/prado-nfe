@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prado NF-e: acervo</title>
+<title>Prado NF-e</title>
 <link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="danfe.css">
 </head>
 <body>
 <header>
-  <h1>Prado NF-e: acervo</h1>
+  <h1>Prado NF-e</h1>
+  <nav>
+    <button id="btConsulta" class="aba ativa" type="button">Consulta por chave</button>
+    <button id="btSalvas" class="aba" type="button">Notas salvas</button>
+  </nav>
   <div class="acoes">
     <button id="btPasta" type="button">Abrir pasta do acervo</button>
     <input id="inpPasta" type="file" webkitdirectory multiple hidden>
@@ -16,21 +21,54 @@
   </div>
 </header>
 <main>
-  <input id="inpBusca" type="search"
-    placeholder="Chave de acesso (44 dígitos), trecho da chave ou nome do emitente/destinatário">
-  <div id="resumo"></div>
-  <table>
-    <thead>
-      <tr>
-        <th>Emissão</th><th>Tipo</th><th>Emitente</th><th>Valor</th><th>Status</th><th>Pasta</th>
-      </tr>
-    </thead>
-    <tbody id="linhas"></tbody>
-  </table>
-  <p id="vazio" class="suave" hidden>Nenhuma nota carregada. Abra a pasta do acervo.</p>
-  <aside id="detalhe" hidden></aside>
-  <p class="nota">Cópia do Portal é conferência: só o XML da Distribuição DF-e vale como documento fiscal.</p>
+  <section id="visaoConsulta">
+    <label class="rotulo" for="inpChaves">Chaves de acesso: uma ou várias, em qualquer formato</label>
+    <textarea id="inpChaves" rows="4"></textarea>
+    <div class="linhaAcoes">
+      <button id="btConsultar" type="button">Consultar</button>
+      <span id="statusConsulta" class="suave"></span>
+    </div>
+    <div id="resumoConsulta"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Chave</th><th>Tipo</th><th>Status</th><th>Emitente</th><th>Valor</th><th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="linhasConsulta"></tbody>
+    </table>
+    <p id="vazioConsulta" class="suave" hidden>
+      Cole uma ou mais chaves e clique em Consultar. A busca é local: sem certificado e sem rede.
+    </p>
+  </section>
+
+  <section id="visaoSalvas" hidden>
+    <input id="inpBusca" type="search"
+      placeholder="Chave, trecho da chave ou nome do emitente/destinatário">
+    <div id="resumo"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Emissão</th><th>Tipo</th><th>Emitente</th><th>Valor</th><th>Status</th><th>Pasta</th>
+        </tr>
+      </thead>
+      <tbody id="linhas"></tbody>
+    </table>
+    <p id="vazio" class="suave" hidden>Nenhuma nota carregada. Abra a pasta do acervo.</p>
+    <aside id="detalhe" hidden></aside>
+  </section>
+
+  <section id="visaoDanfe" hidden>
+    <div class="linhaAcoes">
+      <button id="btVoltarLista" type="button">Voltar</button>
+      <button id="btImprimir" type="button">Imprimir / Salvar PDF</button>
+      <span id="tituloDanfe" class="suave"></span>
+    </div>
+    <div id="danfe"></div>
+  </section>
 </main>
+<p class="nota">Cópia do Portal é conferência: só o XML da Distribuição DF-e vale como documento fiscal.</p>
 <script src="app.js"></script>
+<script src="danfe.js"></script>
 </body>
 </html>

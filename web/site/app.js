@@ -1,12 +1,15 @@
 'use strict';
 
-// Site de conferência do acervo de NF-e/CT-e do Prado NF-e: HTML, CSS e JS
-// puro, sem dependências e sem servidor (abre em file://).
-// Regras herdadas do app: HTML é rejeitado, o Id do documento precisa conferir
-// com a chave do nome do arquivo, limite de 20 MB por arquivo e a cópia do
-// Portal nunca conta como XML fiscal.
+// Site do Prado NF-e em HTML, CSS e JS puro, sem dependências e sem servidor.
+// Duas visões, como o app: consulta por chave (uma ou várias) e notas salvas.
+// A consulta é local: procura primeiro no acervo em disco, sem certificado e
+// sem rede. O que não está no acervo pode ser aberto no Portal pela extensão.
 
 const LIMITE_BYTES = 20 * 1024 * 1024;
+
+// Endereços públicos do Portal, os mesmos do PortalForm.
+const NFE_CONSULTA = 'https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=completa&tipoConteudo=XbSeqxE8pl8=';
+const CTE_INICIO = 'https://www.cte.fazenda.gov.br/portal/principal.aspx';
 
 const STATUS = {
   completo: 'Completo',
@@ -17,6 +20,12 @@ const STATUS = {
   invalido: 'Inválido',
   grande: 'Acima de 20 MB',
   desconhecido: 'Desconhecido'
+};
+
+// Para o índice da consulta: o melhor documento de cada chave.
+const ORDEM_STATUS = {
+  completo: 0, portal: 1, divergente: 2, resumo: 3, evento: 4,
+  grande: 5, invalido: 6, desconhecido: 7
 };
 
 const el = id => document.getElementById(id);
@@ -116,6 +125,12 @@ function analisar(texto, nomeArquivo, caminho, tamanho) {
 }
 
 let notas = [];
+let indice = new Map();
+let visaoAtual = 'consulta';
+let extensaoDisponivel = false;
+let origemDanfe = 'consulta';
+
+// ---------- Acervo ----------
 
 async function varrer(dir, prefixo, saida) {
   for await (const par of dir.entries()) {
@@ -130,21 +145,34 @@ async function varrer(dir, prefixo, saida) {
   }
 }
 
+function montarIndice() {
+  indice = new Map();
+  for (const n of notas) {
+    if (!n.chave) continue;
+    const atual = indice.get(n.chave);
+    if (!atual || ORDEM_STATUS[n.status] < ORDEM_STATUS[atual.status]) indice.set(n.chave, n);
+  }
+}
+
 async function lerEntradas(entradas) {
   notas = [];
   el('caminho').textContent = 'Lendo ' + entradas.length + ' arquivos...';
   for (const entrada of entradas) {
+    let nota = null;
     try {
       const texto = await entrada.arquivo.text();
-      notas.push(analisar(texto, entrada.arquivo.name, entrada.caminho, entrada.arquivo.size));
+      nota = analisar(texto, entrada.arquivo.name, entrada.caminho, entrada.arquivo.size);
     } catch (e) {
-      notas.push(Object.assign({}, {
+      nota = Object.assign({}, {
         caminho: entrada.caminho, tamanho: entrada.arquivo.size, chave: '', tipo: '—',
         emit: '', cnpjEmit: '', destino: '', emissao: '', valor: null,
         pasta: classificarPasta(entrada.caminho), status: 'invalido'
-      }));
+      });
     }
+    nota.arquivo = entrada.arquivo;
+    notas.push(nota);
   }
+  montarIndice();
   el('caminho').textContent = entradas.length + ' arquivos XML';
   desenhar();
 }
@@ -163,6 +191,159 @@ async function abrirPasta() {
   }
   el('inpPasta').click();
 }
+
+// ---------- Visões ----------
+
+function mostrarVisao(nome) {
+  visaoAtual = nome;
+  el('visaoConsulta').hidden = nome !== 'consulta';
+  el('visaoSalvas').hidden = nome !== 'salvas';
+  el('visaoDanfe').hidden = nome !== 'danfe';
+  el('btConsulta').classList.toggle('ativa', nome === 'consulta');
+  el('btSalvas').classList.toggle('ativa', nome === 'salvas');
+}
+
+// ---------- Consulta por chave ----------
+
+function extrairChaves(texto) {
+  const bruto = String(texto || '');
+  const vistas = new Set();
+  const add = c => { if (c && !vistas.has(c)) vistas.add(c); };
+  for (const linha of bruto.split(/\r?\n/)) {
+    for (const c of (soDigitos(linha).match(/\d{44}/g) || [])) add(c);
+  }
+  for (const token of bruto.split(/[\s,;]+/)) {
+    const d = soDigitos(token);
+    if (d.length === 44) add(d);
+  }
+  return Array.from(vistas);
+}
+
+const chaveBonita = c => c.replace(/(\d{4})(?=\d)/g, '$1 ');
+
+function botaoAcao(texto, aoClicar) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'acao';
+  b.textContent = texto;
+  b.addEventListener('click', aoClicar);
+  return b;
+}
+
+async function baixarXml(nota) {
+  try {
+    const texto = await nota.arquivo.text();
+    const url = URL.createObjectURL(new Blob([texto], { type: 'application/xml' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nota.chave + '.xml';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {
+    el('statusConsulta').textContent = 'Não consegui ler o XML de ' + nota.chave + '.';
+  }
+}
+
+function abrirNoPortal(chave) {
+  const url = chave.slice(20, 22) === '57' ? CTE_INICIO : NFE_CONSULTA;
+  if (extensaoDisponivel) {
+    window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, '*');
+    el('statusConsulta').textContent =
+      'Abrindo o Portal com a chave preenchida. Resolva o captcha e clique em Continuar.';
+  } else {
+    try { navigator.clipboard.writeText(chave); } catch (e) {}
+    window.open(url, '_blank');
+    el('statusConsulta').textContent =
+      'Sem a extensão: a chave foi copiada, cole no campo do Portal.';
+  }
+}
+
+function podeDanfe(nota) {
+  return nota.tipo === 'NF-e' &&
+    (nota.status === 'completo' || nota.status === 'portal' || nota.status === 'divergente');
+}
+
+async function abrirDanfe(nota, origem) {
+  if (!podeDanfe(nota)) return;
+  origemDanfe = origem;
+  let texto;
+  try {
+    texto = await nota.arquivo.text();
+  } catch (e) {
+    el('tituloDanfe').textContent = 'Não consegui ler o XML de ' + nota.chave + '.';
+    mostrarVisao('danfe');
+    return;
+  }
+  el('danfe').textContent = '';
+  el('danfe').appendChild(Danfe.renderizar(texto, true));
+  el('tituloDanfe').textContent =
+    'Prévia interna: sem banda de transportador, marcada em cada página.';
+  mostrarVisao('danfe');
+}
+
+function verDetalhe(nota) {
+  el('inpBusca').value = nota.chave || '';
+  desenhar();
+  mostrarVisao('salvas');
+  mostrarDetalhe(nota);
+}
+
+function consultar() {
+  const chaves = extrairChaves(el('inpChaves').value);
+  const validas = chaves.filter(validaChave);
+  const recusadas = chaves.length - validas.length;
+  const tbody = el('linhasConsulta');
+  tbody.textContent = '';
+  el('vazioConsulta').hidden = validas.length > 0;
+  if (!validas.length) {
+    el('resumoConsulta').textContent = chaves.length
+      ? 'Nenhuma chave válida: ' + recusadas + ' com dígito verificador errado.'
+      : 'Cole uma ou mais chaves de acesso.';
+    return;
+  }
+  let noAcervo = 0;
+  for (const chave of validas) {
+    const nota = indice.get(chave);
+    const tr = document.createElement('tr');
+    const tipo = nota ? nota.tipo : (chave.slice(20, 22) === '57' ? 'CT-e' : 'NF-e');
+    const status = nota ? (STATUS[nota.status] || nota.status) : 'Não encontrada';
+    const celulas = [
+      ['chave', chaveBonita(chave)],
+      ['', tipo],
+      [nota ? 'status status-' + nota.status : 'status status-nao', status],
+      ['', nota ? (nota.emit || '—') : '—'],
+      ['valor', nota ? moeda(nota.valor) : '—']
+    ];
+    for (const par of celulas) {
+      const td = document.createElement('td');
+      td.textContent = par[1];
+      if (par[0]) td.className = par[0];
+      tr.appendChild(td);
+    }
+    const acoes = document.createElement('td');
+    acoes.className = 'acoes';
+    if (nota) {
+      noAcervo++;
+      if (podeDanfe(nota)) acoes.appendChild(botaoAcao('DANFE', () => abrirDanfe(nota, 'consulta')));
+      acoes.appendChild(botaoAcao('XML', () => baixarXml(nota)));
+      acoes.appendChild(botaoAcao('Detalhe', () => verDetalhe(nota)));
+    } else {
+      acoes.appendChild(botaoAcao('Portal', () => abrirNoPortal(chave)));
+      acoes.appendChild(botaoAcao('Copiar', () => {
+        try { navigator.clipboard.writeText(chave); } catch (e) {}
+      }));
+    }
+    tr.appendChild(acoes);
+    tbody.appendChild(tr);
+  }
+  el('resumoConsulta').textContent = validas.length + ' chaves válidas: '
+    + noAcervo + ' no acervo, ' + (validas.length - noAcervo) + ' fora do acervo'
+    + (recusadas ? '; ' + recusadas + ' ignoradas (dígito verificador).' : '.');
+}
+
+// ---------- Notas salvas ----------
 
 function visiveis() {
   const bruto = el('inpBusca').value;
@@ -223,6 +404,8 @@ function mostrarDetalhe(n) {
   fechar.type = 'button';
   fechar.textContent = 'Fechar';
   fechar.addEventListener('click', () => { painel.hidden = true; });
+  painel.appendChild(fechar);
+  if (podeDanfe(n)) painel.appendChild(botaoAcao('Ver DANFE', () => abrirDanfe(n, 'salvas')));
   const dl = document.createElement('dl');
   const campos = [
     ['Status', STATUS[n.status] || n.status],
@@ -245,9 +428,14 @@ function mostrarDetalhe(n) {
     dl.appendChild(dt);
     dl.appendChild(dd);
   }
-  painel.appendChild(fechar);
   painel.appendChild(dl);
 }
+
+// ---------- Ligação com a extensão e eventos ----------
+
+window.addEventListener('message', e => {
+  if (e.source === window && e.data && e.data.tipo === 'prado:extensao') extensaoDisponivel = true;
+});
 
 el('btPasta').addEventListener('click', abrirPasta);
 el('inpPasta').addEventListener('change', e => {
@@ -257,3 +445,9 @@ el('inpPasta').addEventListener('change', e => {
   lerEntradas(entradas);
 });
 el('inpBusca').addEventListener('input', desenhar);
+el('btConsulta').addEventListener('click', () => mostrarVisao('consulta'));
+el('btSalvas').addEventListener('click', () => mostrarVisao('salvas'));
+el('btConsultar').addEventListener('click', consultar);
+el('btVoltarLista').addEventListener('click', () => mostrarVisao(origemDanfe));
+el('btImprimir').addEventListener('click', () => window.print());
+mostrarVisao('consulta');
