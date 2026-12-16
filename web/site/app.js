@@ -230,9 +230,35 @@ function botaoAcao(texto, aoClicar) {
   return b;
 }
 
+async function textoDaNota(nota) {
+  if (typeof nota.texto === 'string') return nota.texto;
+  return nota.arquivo.text();
+}
+
+// XML que a extensão leu no Portal entra no acervo em memória, com o mesmo
+// tratamento de um arquivo da pasta Portal: nada é gravado em disco.
+function incorporarXml(xml) {
+  if (!xml || typeof xml.texto !== 'string') return false;
+  const chave = String(xml.chave || '');
+  if (!validaChave(chave)) return false;
+  const nota = analisar(xml.texto, chave + '.xml', 'Portal/' + chave + '.xml',
+    xml.bytes || xml.texto.length);
+  if (!nota.chave) return false;
+  nota.texto = xml.texto;
+  nota.origemExtensao = true;
+  notas = notas.filter(n => !(n.origemExtensao && n.chave === nota.chave));
+  notas.push(nota);
+  montarIndice();
+  desenhar();
+  consultar();
+  el('statusConsulta').textContent = 'XML recebido da extensão: ' + chave
+    + '. Já dá para ver o DANFE e baixar o arquivo.';
+  return true;
+}
+
 async function baixarXml(nota) {
   try {
-    const texto = await nota.arquivo.text();
+    const texto = await textoDaNota(nota);
     const url = URL.createObjectURL(new Blob([texto], { type: 'application/xml' }));
     const a = document.createElement('a');
     a.href = url;
@@ -251,7 +277,7 @@ function abrirNoPortal(chave) {
   if (extensaoDisponivel) {
     window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, '*');
     el('statusConsulta').textContent =
-      'Abrindo o Portal com a chave preenchida. Resolva o captcha e clique em Continuar.';
+      'Abrindo o Portal com a chave preenchida. Resolva o captcha e clique em Continuar; o XML volta sozinho quando a extensão conseguir ler.';
   } else {
     try { navigator.clipboard.writeText(chave); } catch (e) {}
     window.open(url, '_blank');
@@ -270,7 +296,7 @@ async function abrirDanfe(nota, origem) {
   origemDanfe = origem;
   let texto;
   try {
-    texto = await nota.arquivo.text();
+    texto = await textoDaNota(nota);
   } catch (e) {
     el('tituloDanfe').textContent = 'Não consegui ler o XML de ' + nota.chave + '.';
     mostrarVisao('danfe');
@@ -431,11 +457,29 @@ function mostrarDetalhe(n) {
   painel.appendChild(dl);
 }
 
+function pedirXml() {
+  if (!extensaoDisponivel) return;
+  window.postMessage({ tipo: 'prado:ler-xml' }, '*');
+}
+
 // ---------- Ligação com a extensão e eventos ----------
 
 window.addEventListener('message', e => {
-  if (e.source === window && e.data && e.data.tipo === 'prado:extensao') extensaoDisponivel = true;
+  if (e.source !== window || !e.data) return;
+  if (e.data.tipo === 'prado:extensao') {
+    extensaoDisponivel = true;
+    pedirXml();
+    return;
+  }
+  if (e.data.tipo === 'prado:xml') {
+    extensaoDisponivel = true;
+    incorporarXml(e.data.xml);
+  }
 });
+
+// Ao voltar do Portal, pede o XML que a extensão tiver capturado.
+window.addEventListener('focus', pedirXml);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pedirXml(); });
 
 el('btPasta').addEventListener('click', abrirPasta);
 el('inpPasta').addEventListener('change', e => {
