@@ -54,6 +54,16 @@ button {
 }
 button:hover { background: var(--papel); }
 button.acao { padding: 3px 8px; font-size: 12px; border-radius: 4px; }
+a.botao {
+  font: inherit;
+  padding: 7px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--texto);
+  text-decoration: none;
+}
+a.botao:hover { background: var(--papel); }
 
 .suave { color: var(--suave); font-size: 13px; }
 main { padding: 16px 24px; }
