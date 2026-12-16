@@ -21,6 +21,11 @@
       ],
       "js": ["chave.js", "conteudo.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["file:///*"],
+      "js": ["chave.js", "ponte.js"],
+      "run_at": "document_idle"
     }
   ]
 }
