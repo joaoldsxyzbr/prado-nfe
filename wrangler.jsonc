@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prado-nfe",
+  "main": "web/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web/site"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
