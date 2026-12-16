@@ -3,9 +3,8 @@ name: Extensão
 on:
   workflow_dispatch:
   push:
-    branches: [experiencia/site-e-extensao]
+    branches: [main]
     paths:
-      - 'web/extensao/**'
       - '.github/workflows/extensao.yml'
 
 permissions:
@@ -16,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: experiencia/site-e-extensao
 
       - name: Empacotar a extensão
         run: |
@@ -36,7 +37,7 @@ jobs:
             gh release upload "$TAG" "$ARQ" --clobber
           else
             gh release create "$TAG" "$ARQ" \
-              --target "$GITHUB_SHA" \
+              --target experiencia/site-e-extensao \
               --latest=false \
               --title "Extensão Prado NF-e 1.0.0" \
               --notes "Extensão para Chrome e Edge (Manifest V3), em HTML5, CSS e JavaScript puro, sem dependências. Serve só para a consulta ao Portal da SEFAZ: preenche a chave de acesso, clica em Download do documento e salva o XML em Prado/Portal/(chave).xml. Baixe o zip, extraia e carregue a pasta em chrome://extensions com o modo do desenvolvedor ligado."
