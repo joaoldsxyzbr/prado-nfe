@@ -14,31 +14,50 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar a branch da extensão
+        uses: actions/checkout@v4
         with:
           ref: experiencia/site-e-extensao
 
-      - name: Empacotar a extensão
+      - name: Conferir os arquivos
         run: |
           set -euo pipefail
           cd web/extensao
-          zip -r ../../prado-nfe-extensao-1.0.0.zip . -x '*.DS_Store' -x '__MACOSX/*'
-          cd ../..
-          unzip -l prado-nfe-extensao-1.0.0.zip
+          for f in manifest.json fundo.js conteudo.js ponte.js chave.js popup.html popup.js popup.css; do
+            test -s "$f" || { echo "Faltando $f"; exit 1; }
+          done
+          for f in *.js; do node --check "$f"; done
+
+      - name: Empacotar a extensão
+        id: pacote
+        run: |
+          set -euo pipefail
+          VER=$(jq -r .version web/extensao/manifest.json)
+          ARQ="prado-nfe-extensao-$VER.zip"
+          rm -f prado-nfe-extensao-*.zip
+          (cd web/extensao && zip -r "../../$ARQ" . -x '*.DS_Store' -x '__MACOSX/*')
+          unzip -l "$ARQ"
+          LIDO=$(unzip -p "$ARQ" manifest.json | jq -r .version)
+          test "$LIDO" = "$VER" || { echo "manifesto do zip em $LIDO, esperado $VER"; exit 1; }
+          echo "versao=$VER" >> "$GITHUB_OUTPUT"
+          echo "arquivo=$ARQ" >> "$GITHUB_OUTPUT"
 
       - name: Publicar a release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ steps.pacote.outputs.versao }}
+          ARQ: ${{ steps.pacote.outputs.arquivo }}
         run: |
           set -euo pipefail
-          TAG=extensao-v1.0.0
-          ARQ=prado-nfe-extensao-1.0.0.zip
+          TAG="extensao-v$VER"
+          NOTAS="Extensão para Chrome e Edge (Manifest V3), em HTML5, CSS e JavaScript puro, sem dependências. Preenche a chave no Portal da SEFAZ, clica em Download do documento, entrega o XML ao site pradonfe.joaolds.xyz.br e guarda a cópia em Prado/Portal/(chave).xml. Baixe o zip, extraia e carregue a pasta em chrome://extensions com o modo do desenvolvedor ligado."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ARQ" --clobber
           else
             gh release create "$TAG" "$ARQ" \
               --target experiencia/site-e-extensao \
-              --latest=false \
-              --title "Extensão Prado NF-e 1.0.0" \
-              --notes "Extensão para Chrome e Edge (Manifest V3), em HTML5, CSS e JavaScript puro, sem dependências. Serve só para a consulta ao Portal da SEFAZ: preenche a chave de acesso, clica em Download do documento e salva o XML em Prado/Portal/(chave).xml. Baixe o zip, extraia e carregue a pasta em chrome://extensions com o modo do desenvolvedor ligado."
+              --prerelease \
+              --title "Extensão Prado NF-e $VER" \
+              --notes "$NOTAS"
           fi
+          gh release edit "$TAG" --prerelease
