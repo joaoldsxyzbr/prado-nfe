@@ -11,10 +11,21 @@ navegador não acessa. Não há distDFeInt, consChNFe nem Ciência da Operação
 (evento 210210) nesta versão. O Portal entrega cópia de conferência, dentro da
 janela de cerca de 90 dias, e cópia nunca substitui o XML fiscal.
 
+## Publicação
+
+O site roda como Worker `prado-nfe` no Cloudflare, com os arquivos
+estáticos de web/site:
+
+- URL: https://pradonfe.joaolds.xyz.br
+- configuração: wrangler.jsonc (assets de web/site, módulo web/worker.js)
+- build vinculado à branch experiencia/site-e-extensao (npm install, npm run deploy)
+- push na branch que toque em web/**, wrangler.jsonc ou package.json dispara novo build
+
+O projeto local continua funcionando sem build: abra web/site/index.html.
+
 ## Site (web/site/)
 
-Abra web/site/index.html no navegador (funciona em file://) e aponte para a
-pasta do acervo. Duas visões, como o app:
+Duas visões, como o app:
 
 - Consulta por chave: uma ou várias chaves, em qualquer formato; duplicatas
   são ignoradas e chaves com dígito verificador errado são recusadas sem
@@ -40,7 +51,8 @@ resumo, evento e cópia do Portal aparecem com status próprio.
 Carregue em chrome://extensions com "Modo do desenvolvedor" ativado, usando
 "Carregar sem compactação" e apontando para web/extensao/. Para o botão
 Portal do site funcionar, ative também "Permitir acesso a URLs de arquivo"
-na página da extensão.
+na página da extensão (vale para o site aberto em file://; em
+pradonfe.joaolds.xyz.br a ponte já é injetada pelo endereço).
 
 Uso: pelo popup, cole a chave e abra a consulta NF-e (ou o portal CT-e); ou
 direto do site, pelo botão Portal da consulta. A extensão:

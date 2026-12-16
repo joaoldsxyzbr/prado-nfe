@@ -23,7 +23,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["file:///*"],
+      "matches": ["file:///*", "https://pradonfe.joaolds.xyz.br/*"],
       "js": ["chave.js", "ponte.js"],
       "run_at": "document_idle"
     }
