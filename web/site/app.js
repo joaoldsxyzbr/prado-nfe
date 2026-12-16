@@ -129,6 +129,8 @@ let indice = new Map();
 let visaoAtual = 'consulta';
 let extensaoDisponivel = false;
 let origemDanfe = 'consulta';
+let fila = [];
+let abertos = new Set();
 
 // ---------- Acervo ----------
 
@@ -253,6 +255,8 @@ function incorporarXml(xml) {
   consultar();
   el('statusConsulta').textContent = 'XML recebido da extensão: ' + chave
     + '. Já dá para ver o DANFE e baixar o arquivo.';
+  fila = fila.filter(c => c !== chave && !indice.has(c));
+  if (fila.length) setTimeout(() => abrirProximo(true), 1200);
   return true;
 }
 
@@ -272,18 +276,57 @@ async function baixarXml(nota) {
   }
 }
 
+function linkDoPortal(url) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'abrir o Portal';
+  return link;
+}
+
+// Abre o Portal com a chave preenchida. O link fica sempre visível: window.open
+// fora do clique é bloqueado e a extensão pode não estar nesta aba.
 function abrirNoPortal(chave) {
   const url = chave.slice(20, 22) === '57' ? CTE_INICIO : NFE_CONSULTA;
+  try { navigator.clipboard.writeText(chave); } catch (e) {}
   if (extensaoDisponivel) {
     window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, '*');
-    el('statusConsulta').textContent =
-      'Abrindo o Portal com a chave preenchida. Resolva o captcha e clique em Continuar; o XML volta sozinho quando a extensão conseguir ler.';
+    el('statusConsulta').textContent = 'Abrindo o Portal com a chave preenchida. '
+      + 'Resolva o captcha e clique em Continuar. Se a aba não abrir, use ';
+    el('statusConsulta').appendChild(linkDoPortal(url));
+    el('statusConsulta').append(': a chave já está copiada.');
   } else {
-    try { navigator.clipboard.writeText(chave); } catch (e) {}
     window.open(url, '_blank');
     el('statusConsulta').textContent =
       'Sem a extensão: a chave foi copiada, cole no campo do Portal.';
   }
+}
+
+// Fila das chaves fora do acervo: abre uma por vez e só avança quando o XML da
+// anterior chega.
+function abrirProximo(automatico) {
+  fila = fila.filter(c => !indice.has(c));
+  const chave = fila[0];
+  if (!chave) {
+    el('statusConsulta').textContent = 'Todas as chaves consultadas já estão no acervo.';
+    return;
+  }
+  if (automatico && abertos.has(chave)) {
+    el('statusConsulta').textContent = 'Aguardando o XML de ' + chave
+      + '. Se a aba do Portal se perdeu, use o botão Portal na linha.';
+    return;
+  }
+  abertos.add(chave);
+  abrirNoPortal(chave);
+}
+
+function consultarEAbrir() {
+  consultar();
+  fila = extrairChaves(el('inpChaves').value).filter(validaChave)
+    .filter(c => !indice.has(c));
+  abertos = new Set();
+  abrirProximo(true);
 }
 
 function podeDanfe(nota) {
@@ -490,7 +533,7 @@ el('inpPasta').addEventListener('change', e => {
 el('inpBusca').addEventListener('input', desenhar);
 el('btConsulta').addEventListener('click', () => mostrarVisao('consulta'));
 el('btSalvas').addEventListener('click', () => mostrarVisao('salvas'));
-el('btConsultar').addEventListener('click', consultar);
+el('btConsultar').addEventListener('click', consultarEAbrir);
 el('btVoltarLista').addEventListener('click', () => mostrarVisao(origemDanfe));
 el('btImprimir').addEventListener('click', () => window.print());
 mostrarVisao('consulta');
