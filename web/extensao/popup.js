@@ -30,3 +30,11 @@ async function abrir(url) {
 
 el('btNFe').addEventListener('click', () => abrir(NFE_CONSULTA));
 el('btCTe').addEventListener('click', () => abrir(CTE_INICIO));
+
+// Estado da captura: o XML lido do Portal fica guardado para o site.
+chrome.storage.local.get('prado:xml', dados => {
+  const xml = dados['prado:xml'];
+  el('xml').textContent = xml
+    ? 'XML em mãos: ' + xml.chave + ', ' + Math.round(xml.bytes / 1024) + ' KB, via ' + xml.origem + '.'
+    : 'Nenhum XML capturado nesta máquina ainda.';
+});
