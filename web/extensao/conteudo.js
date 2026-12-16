@@ -5,8 +5,12 @@
 // detecção são as mesmas do portal-download.js do app: cabeçalho "Dados da
 // NF-e" único, rótulo "Chave de acesso" com a chave consultada e um único
 // botão de download habilitado. O captcha e o confirm() ficam com a pessoa.
+// Além do clique, lê o XML pelo endereço do próprio botão, na sessão do
+// Portal, e entrega o texto ao site; se o Portal não expuser um endereço
+// legível, o caminho do arquivo baixado continua valendo.
 
 const PADRAO_CAMPO = "input[id*='txtChaveAcesso'],input[name*='txtChaveAcesso']";
+const LIMITE = 5 * 1024 * 1024;
 
 const normaliza = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/\s+/g, ' ').trim().toLowerCase();
@@ -21,6 +25,25 @@ async function preencher(chave) {
   campo.dispatchEvent(new Event('input', { bubbles: true }));
   campo.dispatchEvent(new Event('change', { bubbles: true }));
   return campo.value === chave;
+}
+
+async function capturar(link, chave) {
+  if (!(link instanceof HTMLAnchorElement)) return false;
+  const href = (link.getAttribute('href') || '').trim();
+  if (!href || href.startsWith('#') || href.startsWith('javascript:')) return false;
+  let url;
+  try { url = new URL(href, location.href); } catch (e) { return false; }
+  if (url.origin !== location.origin) return false;
+  try {
+    const resposta = await fetch(url.href, { credentials: 'include' });
+    if (!resposta.ok) return false;
+    const texto = await resposta.text();
+    if (texto.length > LIMITE) return false;
+    const retorno = await chrome.runtime.sendMessage({ tipo: 'prado:xml', chave: chave, texto: texto });
+    return !!(retorno && retorno.ok);
+  } catch (e) {
+    return false;
+  }
 }
 
 function acharDownload(chave) {
@@ -73,6 +96,7 @@ function aoCarregar() {
       const botao = acharDownload(chave);
       if (botao) {
         sessionStorage.setItem('prado:download', chave);
+        capturar(botao, chave); // entrega o XML ao site, se o endereço for legível
         botao.click(); // o confirm() do Portal aparece; a pessoa confirma
       }
     });
