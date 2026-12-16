@@ -1,13 +1,12 @@
 'use strict';
 
-// Content script do Portal da SEFAZ: preenche a chave no campo da consulta e,
-// na página da NF-e, clica em "Download do documento". As condições de
-// detecção são as mesmas do portal-download.js do app: cabeçalho "Dados da
-// NF-e" único, rótulo "Chave de acesso" com a chave consultada e um único
-// botão de download habilitado. O captcha e o confirm() ficam com a pessoa.
-// Além do clique, lê o XML pelo endereço do próprio botão, na sessão do
-// Portal, e entrega o texto ao site; se o Portal não expuser um endereço
-// legível, o caminho do arquivo baixado continua valendo.
+// Content script do Portal da SEFAZ. Só lê: preenche a chave no campo da
+// consulta e, na página da NF-e, busca o XML no endereço do próprio botão
+// "Download do documento", na sessão do Portal, e entrega o texto ao site.
+// Não clica e não baixa arquivo. O clique anterior abria uma aba nova por
+// download, porque cada aba nascia com sessionStorage vazio e clicava de novo:
+// era isso que enchia disco e travava a máquina. O captcha e o confirm() do
+// Portal ficam com a pessoa.
 
 const PADRAO_CAMPO = "input[id*='txtChaveAcesso'],input[name*='txtChaveAcesso']";
 const LIMITE = 5 * 1024 * 1024;
@@ -25,25 +24,6 @@ async function preencher(chave) {
   campo.dispatchEvent(new Event('input', { bubbles: true }));
   campo.dispatchEvent(new Event('change', { bubbles: true }));
   return campo.value === chave;
-}
-
-async function capturar(link, chave) {
-  if (!(link instanceof HTMLAnchorElement)) return false;
-  const href = (link.getAttribute('href') || '').trim();
-  if (!href || href.startsWith('#') || href.startsWith('javascript:')) return false;
-  let url;
-  try { url = new URL(href, location.href); } catch (e) { return false; }
-  if (url.origin !== location.origin) return false;
-  try {
-    const resposta = await fetch(url.href, { credentials: 'include' });
-    if (!resposta.ok) return false;
-    const texto = await resposta.text();
-    if (texto.length > LIMITE) return false;
-    const retorno = await chrome.runtime.sendMessage({ tipo: 'prado:xml', chave: chave, texto: texto });
-    return !!(retorno && retorno.ok);
-  } catch (e) {
-    return false;
-  }
 }
 
 function acharDownload(chave) {
@@ -82,25 +62,52 @@ function acharDownload(chave) {
   return link;
 }
 
-function aoCarregar() {
+// Uma tentativa por chave a cada 30 s, para não repetir busca em navegação
+// que recarrega a mesma página.
+async function podeTentar(chave) {
+  const k = 'prado:tentativa:' + chave;
+  const dados = await chrome.storage.session.get(k);
+  const agora = Date.now();
+  if (agora - (dados[k] || 0) < 30000) return false;
+  await chrome.storage.session.set({ [k]: agora });
+  return true;
+}
+
+async function capturar(link, chave) {
+  if (!(link instanceof HTMLAnchorElement)) return 'sem-href';
+  const href = (link.getAttribute('href') || '').trim();
+  if (!href || href.startsWith('#') || href.startsWith('javascript:')) return 'sem-href';
+  let url;
+  try { url = new URL(href, location.href); } catch (e) { return 'sem-href'; }
+  if (url.origin !== location.origin) return 'sem-href';
+  try {
+    const resposta = await fetch(url.href, { credentials: 'include' });
+    if (!resposta.ok) return 'http-' + resposta.status;
+    const texto = await resposta.text();
+    if (texto.length > LIMITE) return 'grande';
+    const retorno = await chrome.runtime.sendMessage({ tipo: 'prado:xml', chave: chave, texto: texto });
+    if (retorno && retorno.ok) return 'ok';
+    return 'recusado';
+  } catch (e) {
+    return 'erro';
+  }
+}
+
+async function aoCarregar() {
   if (window.top !== window) return;
-  chrome.storage.local.get(['prado:chave'], dados => {
-    const chave = dados['prado:chave'] || '';
-    if (!PradoChave.valida(chave)) return;
-    preencher(chave).then(preenchido => {
-      if (preenchido) return; // captcha e Continuar ficam com a pessoa
-      // Download automático só para NF-e, como no app.
-      if (PradoChave.ehCTe(chave)) return;
-      if (location.origin !== 'https://www.nfe.fazenda.gov.br') return;
-      if (sessionStorage.getItem('prado:download') === chave) return;
-      const botao = acharDownload(chave);
-      if (botao) {
-        sessionStorage.setItem('prado:download', chave);
-        capturar(botao, chave); // entrega o XML ao site, se o endereço for legível
-        botao.click(); // o confirm() do Portal aparece; a pessoa confirma
-      }
-    });
-  });
+  const dados = await chrome.storage.local.get(['prado:chave']);
+  const chave = dados['prado:chave'] || '';
+  if (!PradoChave.valida(chave)) return;
+  if (await preencher(chave)) return;
+  if (PradoChave.ehCTe(chave)) return;
+  if (location.origin !== 'https://www.nfe.fazenda.gov.br') return;
+  const botao = acharDownload(chave);
+  if (!botao) return;
+  if (!(await podeTentar(chave))) return;
+  const resultado = await capturar(botao, chave);
+  if (resultado !== 'ok') {
+    chrome.runtime.sendMessage({ tipo: 'prado:falha', chave: chave, motivo: resultado });
+  }
 }
 
 aoCarregar();
