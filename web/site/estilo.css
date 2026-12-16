@@ -1,0 +1,87 @@
+:root {
+  --texto: #1c2430;
+  --suave: #6b7684;
+  --linha: #d8dee6;
+  --papel: #f6f8fa;
+  --ok: #1a7f4b;
+  --alerta: #9a6700;
+  --erro: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 15px/1.5 system-ui, -apple-system, sans-serif;
+  color: var(--texto);
+  background: #fff;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: var(--papel);
+  border-bottom: 1px solid var(--linha);
+}
+
+h1 { font-size: 18px; margin: 0; }
+.acoes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+button {
+  font: inherit;
+  padding: 7px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover { background: var(--papel); }
+
+.suave { color: var(--suave); font-size: 13px; }
+main { padding: 16px 24px; }
+
+#inpBusca {
+  width: 100%;
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+
+#resumo { color: var(--suave); font-size: 13px; margin: 8px 0 16px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--linha); text-align: left; }
+th {
+  color: var(--suave);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--papel); }
+td.valor { white-space: nowrap; }
+
+.status-completo { color: var(--ok); }
+.status-resumo, .status-portal { color: var(--alerta); }
+.status-evento { color: var(--suave); }
+.status-divergente, .status-invalido, .status-grande { color: var(--erro); font-weight: 600; }
+
+#detalhe {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: var(--papel);
+}
+#detalhe button { margin-bottom: 10px; }
+#detalhe dl { display: grid; grid-template-columns: 180px 1fr; gap: 4px 16px; margin: 0; }
+#detalhe dt { color: var(--suave); }
+#detalhe dd { margin: 0; word-break: break-all; }
+
+.nota { color: var(--suave); font-size: 12px; margin-top: 24px; }

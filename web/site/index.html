@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prado NF-e: acervo</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>Prado NF-e: acervo</h1>
+  <div class="acoes">
+    <button id="btPasta" type="button">Abrir pasta do acervo</button>
+    <input id="inpPasta" type="file" webkitdirectory multiple hidden>
+    <span id="caminho" class="suave"></span>
+  </div>
+</header>
+<main>
+  <input id="inpBusca" type="search"
+    placeholder="Chave de acesso (44 dígitos), trecho da chave ou nome do emitente/destinatário">
+  <div id="resumo"></div>
+  <table>
+    <thead>
+      <tr>
+        <th>Emissão</th><th>Tipo</th><th>Emitente</th><th>Valor</th><th>Status</th><th>Pasta</th>
+      </tr>
+    </thead>
+    <tbody id="linhas"></tbody>
+  </table>
+  <p id="vazio" class="suave" hidden>Nenhuma nota carregada. Abra a pasta do acervo.</p>
+  <aside id="detalhe" hidden></aside>
+  <p class="nota">Cópia do Portal é conferência: só o XML da Distribuição DF-e vale como documento fiscal.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
