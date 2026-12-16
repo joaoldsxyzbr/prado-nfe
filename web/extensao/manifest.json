@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Prado NF-e: Portal",
+  "version": "0.1.0",
+  "description": "Preenche a chave de acesso no Portal da SEFAZ e salva o XML como Prado/Portal/(chave).xml.",
+  "permissions": ["storage", "downloads"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Prado NF-e: Portal"
+  },
+  "background": {
+    "service_worker": "fundo.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://nfe.fazenda.gov.br/*",
+        "https://www.nfe.fazenda.gov.br/*",
+        "https://cte.fazenda.gov.br/*",
+        "https://www.cte.fazenda.gov.br/*"
+      ],
+      "js": ["chave.js", "conteudo.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

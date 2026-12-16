@@ -1,0 +1,11 @@
+body {
+  width: 320px;
+  margin: 0;
+  padding: 12px;
+  font: 13px/1.4 system-ui, -apple-system, sans-serif;
+}
+label { display: block; margin-bottom: 4px; color: #444; }
+input { width: 100%; padding: 6px 8px; font: inherit; }
+#status { min-height: 18px; margin: 6px 0; color: #666; }
+button { padding: 6px 10px; margin-right: 6px; font: inherit; cursor: pointer; }
+.dica { color: #777; font-size: 11px; margin-top: 10px; }
