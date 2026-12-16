@@ -4,7 +4,8 @@
   "main": "web/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./web/site"
+    "directory": "./web/site",
+    "binding": "ASSETS"
   },
   "observability": {
     "enabled": true
