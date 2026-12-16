@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Prado NF-e: Portal",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Preenche a chave de acesso no Portal da SEFAZ e salva o XML como Prado/Portal/(chave).xml.",
   "permissions": ["storage", "downloads"],
   "action": {
