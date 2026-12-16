@@ -157,7 +157,7 @@ function montarIndice() {
 }
 
 async function lerEntradas(entradas) {
-  notas = [];
+  notas = notas.filter(n => n.origemExtensao);
   el('caminho').textContent = 'Lendo ' + entradas.length + ' arquivos...';
   for (const entrada of entradas) {
     let nota = null;
@@ -248,6 +248,7 @@ function incorporarXml(xml) {
   if (!nota.chave) return false;
   nota.texto = xml.texto;
   nota.origemExtensao = true;
+  guardarCaptura(nota.chave, xml.texto);
   notas = notas.filter(n => !(n.origemExtensao && n.chave === nota.chave));
   notas.push(nota);
   montarIndice();
@@ -500,6 +501,75 @@ function mostrarDetalhe(n) {
   painel.appendChild(dl);
 }
 
+// ---------- Acervo do navegador ----------
+// Só as notas recebidas da extensão são guardadas aqui: o texto do XML, não o
+// arquivo. O acervo aberto em disco continua efêmero, como antes.
+
+const BANCO = 'prado-nfe';
+const LOJA = 'capturas';
+const LIMITE_CAPTURAS = 30;
+
+function abrirBanco() {
+  return new Promise((ok, falha) => {
+    const pedido = indexedDB.open(BANCO, 1);
+    pedido.onupgradeneeded = () => {
+      pedido.result.createObjectStore(LOJA, { keyPath: 'chave' });
+    };
+    pedido.onsuccess = () => ok(pedido.result);
+    pedido.onerror = () => falha(pedido.error);
+  });
+}
+
+async function guardarCaptura(chave, texto) {
+  try {
+    const banco = await abrirBanco();
+    await new Promise((ok, falha) => {
+      const tx = banco.transaction(LOJA, 'readwrite');
+      const loja = tx.objectStore(LOJA);
+      loja.put({ chave: chave, texto: texto, quando: Date.now() });
+      const todas = loja.getAll();
+      todas.onsuccess = () => {
+        const lista = todas.result || [];
+        if (lista.length > LIMITE_CAPTURAS) {
+          lista.sort((x, y) => x.quando - y.quando)
+            .slice(0, lista.length - LIMITE_CAPTURAS)
+            .forEach(item => loja.delete(item.chave));
+        }
+      };
+      tx.oncomplete = ok;
+      tx.onerror = () => falha(tx.error);
+    });
+  } catch (e) { /* sem IndexedDB: segue só em memória */ }
+}
+
+async function lerCapturas() {
+  try {
+    const banco = await abrirBanco();
+    return await new Promise((ok, falha) => {
+      const pedido = banco.transaction(LOJA, 'readonly').objectStore(LOJA).getAll();
+      pedido.onsuccess = () => ok(pedido.result || []);
+      pedido.onerror = () => falha(pedido.error);
+    });
+  } catch (e) { return []; }
+}
+
+async function restaurarCapturas() {
+  const salvas = await lerCapturas();
+  if (!salvas.length) return;
+  for (const item of salvas) {
+    if (!validaChave(item.chave) || typeof item.texto !== 'string') continue;
+    const nota = analisar(item.texto, item.chave + '.xml', 'Portal/' + item.chave + '.xml', item.texto.length);
+    if (!nota.chave) continue;
+    nota.texto = item.texto;
+    nota.origemExtensao = true;
+    notas = notas.filter(n => !(n.origemExtensao && n.chave === nota.chave));
+    notas.push(nota);
+  }
+  montarIndice();
+  desenhar();
+  consultar();
+}
+
 function pedirXml() {
   window.postMessage({ tipo: 'prado:ler-xml' }, '*');
 }
@@ -538,3 +608,4 @@ el('btVoltarLista').addEventListener('click', () => mostrarVisao(origemDanfe));
 el('btImprimir').addEventListener('click', () => window.print());
 mostrarVisao('consulta');
 pedirXml();
+restaurarCapturas();
