@@ -1,19 +1,17 @@
 'use strict';
 
-// Service worker: serve dois caminhos. O primeiro é o do app: renomeia o
-// download do Portal para Prado/Portal/(chave).xml. O segundo é o da página:
-// guarda o XML capturado (pela própria página da consulta ou pelo endereço do
-// download) e entrega ao site, que não tem acesso ao disco nem ao cookie do
-// Portal. A validação de conteúdo é a mesma do site: raiz de NF-e/CT-e, chave
-// presente no texto e teto de tamanho.
+// Service worker: guarda o XML que a página capturou e entrega ao site, que é
+// dono do acervo. Não baixa arquivo, não renomeia download e não escreve no
+// disco: a permissão "downloads" saiu, junto com o listener que renomeava todo
+// download do Portal e refazia a busca a cada um.
+//
+// Uma aba por chave a cada 5 s evita pilha de abas se o site pedir várias vezes.
 
 const HOSTS = ['nfe.fazenda.gov.br', 'www.nfe.fazenda.gov.br',
   'cte.fazenda.gov.br', 'www.cte.fazenda.gov.br'];
 const LIMITE = 5 * 1024 * 1024;
 const RAIZ = /<(nfeProc|NFe|cteProc|CTe)[\s>]/;
 
-// Mesma regra de chave.js (DV módulo 11); repetida aqui porque o service
-// worker não compartilha o escopo dos content scripts.
 function validaChave(c) {
   if (!/^\d{44}$/.test(c)) return false;
   let peso = 2, soma = 0;
@@ -52,45 +50,27 @@ async function avisar() {
     for (const aba of abas) {
       if (aba.id) chrome.tabs.sendMessage(aba.id, { tipo: 'prado:xml' }).catch(function () {});
     }
-  } catch (e) { /* sem aba aberta para avisar */ }
+  } catch (e) { /* sem aba para avisar */ }
 }
 
-async function capturar(url, chave) {
-  try {
-    const resposta = await fetch(url, { credentials: 'include' });
-    if (!resposta.ok) return false;
-    return await guardar(chave, await resposta.text(), 'download');
-  } catch (e) {
-    return false;
-  }
-}
-
-let chaveAtual = null;
-chrome.storage.onChanged.addListener(function (mudancas, area) {
-  if (area === 'local' && 'prado:chave' in mudancas) {
-    chaveAtual = mudancas['prado:chave'].newValue || null;
-  }
-});
-chrome.storage.local.get('prado:chave').then(function (dados) {
-  chaveAtual = dados['prado:chave'] || null;
-});
-
-chrome.downloads.onDeterminingFilename.addListener(function (item, suggest) {
-  const origem = item.finalUrl || item.url;
-  if (chaveAtual && validaChave(chaveAtual) && enderecoOficial(origem)) {
-    suggest({ filename: 'Prado/Portal/' + chaveAtual + '.xml', conflictAction: 'overwrite' });
-    capturar(origem, chaveAtual);
-    return;
-  }
-  suggest();
-});
+const ultimaAbertura = new Map();
 
 chrome.runtime.onMessage.addListener(function (mensagem, remetente, responder) {
   if (!mensagem || typeof mensagem.tipo !== 'string') return;
 
   if (mensagem.tipo === 'prado:abrir' && enderecoOficial(mensagem.url)) {
-    chrome.tabs.create({ url: mensagem.url });
-    return;
+    const chave = String(mensagem.chave || '');
+    const agora = Date.now();
+    const antes = ultimaAbertura.get(chave) || 0;
+    if (chave && agora - antes < 5000) {
+      responder({ ok: true, repetido: true });
+      return true;
+    }
+    if (chave) ultimaAbertura.set(chave, agora);
+    chrome.tabs.create({ url: mensagem.url }, function (aba) {
+      responder({ ok: !chrome.runtime.lastError && !!aba });
+    });
+    return true;
   }
 
   if (mensagem.tipo === 'prado:xml' && remetente && remetente.tab) {
