@@ -24,6 +24,7 @@ window.addEventListener('message', function (evento) {
   }
 
   if (pedido.tipo === 'prado:ler-xml') {
+    window.postMessage({ tipo: 'prado:extensao' }, '*');
     chrome.runtime.sendMessage({ tipo: 'prado:ler-xml' }, function (xml) {
       avisar(xml);
     });
