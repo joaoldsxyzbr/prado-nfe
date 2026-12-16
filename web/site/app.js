@@ -458,7 +458,6 @@ function mostrarDetalhe(n) {
 }
 
 function pedirXml() {
-  if (!extensaoDisponivel) return;
   window.postMessage({ tipo: 'prado:ler-xml' }, '*');
 }
 
@@ -495,3 +494,4 @@ el('btConsultar').addEventListener('click', consultar);
 el('btVoltarLista').addEventListener('click', () => mostrarVisao(origemDanfe));
 el('btImprimir').addEventListener('click', () => window.print());
 mostrarVisao('consulta');
+pedirXml();
