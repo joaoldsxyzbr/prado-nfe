@@ -1,0 +1,41 @@
+name: Extensão
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiencia/site-e-extensao]
+    paths:
+      - 'web/extensao/**'
+      - '.github/workflows/extensao.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Empacotar a extensão
+        run: |
+          set -euo pipefail
+          cd web/extensao
+          zip -r ../../prado-nfe-extensao-1.0.0.zip . -x '*.DS_Store' -x '__MACOSX/*'
+          cd ../..
+          unzip -l prado-nfe-extensao-1.0.0.zip
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG=extensao-v1.0.0
+          ARQ=prado-nfe-extensao-1.0.0.zip
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARQ" --clobber
+          else
+            gh release create "$TAG" "$ARQ" \
+              --title "Extensão Prado NF-e 1.0.0" \
+              --notes "Extensão para Chrome e Edge (Manifest V3), em HTML5, CSS e JavaScript puro, sem dependências. Serve só para a consulta ao Portal da SEFAZ: preenche a chave de acesso, clica em Download do documento e salva o XML em Prado/Portal/(chave).xml. Baixe o zip, extraia e carregue a pasta em chrome://extensions com o modo do desenvolvedor ligado."
+          fi
