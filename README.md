@@ -16,7 +16,7 @@ Alternativa web e enxuta ao FSist: informe a chave de acesso e baixe/veja o DANF
 
 ## Instalar a extensão
 
-Baixe o zip da release, extraia e carregue em `chrome://extensions` com o modo do desenvolvedor ligado. Para usar com o site abido como arquivo local, ative "Permitir acesso a URLs de arquivo".
+Baixe o zip da release, extraia e carregue em `chrome://extensions` com o modo do desenvolvedor ligado. Para usar com o site aberto como arquivo local, ative "Permitir acesso a URLs de arquivo".
 
 ## Limitações
 
