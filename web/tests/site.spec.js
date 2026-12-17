@@ -1,11 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { fileURLToPath } from 'url';
 import path from 'path';
-import { readFileSync } from 'fs';
 
 const siteUrl = 'file://' + path.resolve('web/site/index.html');
 
-// Gera uma chave de 44 dígitos com DV módulo 11, igual à regra da SEFAZ.
+// Gera uma chave de 44 digitos com DV modulo 11, igual a regra da SEFAZ.
 function chaveValida(seed) {
   let base = '';
   for (let i = 0; i < 43; i++) base += (seed * (i + 7)) % 10;
@@ -19,7 +17,7 @@ function chaveValida(seed) {
   return base + dv;
 }
 
-// XML de NF-e mínimo, válido o bastante para o analisador do site.
+// XML de NF-e minimo, valido o bastante para o analisador do site.
 function xmlNFe(chave) {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<nfeProc versao="4.00"><NFe><infNFe Id="NFe' + chave + '">' +
@@ -37,22 +35,20 @@ function xmlNFe(chave) {
     '<dhRecbto>2026-12-01T10:05:00-03:00</dhRecbto></infProt></protNFe></nfeProc>';
 }
 
+// Coletores de erro registrados ANTES do goto, para nao perder nada.
+let errosPagina;
+
 test.beforeEach(async ({ page }) => {
-  const erros = [];
-  page.on('pageerror', e => erros.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
+  errosPagina = [];
+  page.on('pageerror', e => errosPagina.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errosPagina.push(m.text()); });
   await page.goto(siteUrl);
-  await page.evaluate(() => window.__erros);
 });
 
 test('carrega sem erro de console', async ({ page }) => {
   await expect(page.locator('#barra')).toContainText('Cole uma ou mais chaves');
-  await page.waitForTimeout(500);
-  const erros = [];
-  page.on('pageerror', e => erros.push(String(e)));
-  await page.reload();
   await page.waitForTimeout(800);
-  expect(erros).toEqual([]);
+  expect(errosPagina).toEqual([]);
 });
 
 test('consultar separa validas de invalidas e desenha os cartoes', async ({ page }) => {
@@ -78,18 +74,12 @@ test('chave invalida solta e o site avisa em vez de ficar mudo', async ({ page }
 test('danfe renderiza previa interna a partir do XML', async ({ page }) => {
   const chave = chaveValida(11);
   const xml = xmlNFe(chave);
-  const nota = await page.evaluate(async (args) => {
-    const { xml, chave } = args;
-    const n = analisar(xml, chave + '.xml', 'Portal/' + chave + '.xml', xml.length);
-    n.texto = xml;
-    return n;
-  }, { xml, chave });
-  const renderizado = await page.evaluate((n) => {
-    const frag = Danfe.renderizar(n.texto, true);
+  const renderizado = await page.evaluate((args) => {
+    const frag = Danfe.renderizar(args.xml, true);
     const div = document.createElement('div');
     div.appendChild(frag);
     return div.innerHTML;
-  }, nota);
+  }, { xml });
   expect(renderizado).toContain('PRÉVIA INTERNA');
   expect(renderizado).toContain('ACME LTDA');
   expect(renderizado).toContain('PRODUTO A');
@@ -97,7 +87,7 @@ test('danfe renderiza previa interna a partir do XML', async ({ page }) => {
 
 test('analisar classifica xml de portal como copia', async ({ page }) => {
   const chave = chaveValida(13);
-  const nota = await page.evaluate(async (args) => {
+  const nota = await page.evaluate((args) => {
     return analisar(args.xml, args.chave + '.xml', 'Portal/' + args.chave + '.xml', args.xml.length);
   }, { xml: xmlNFe(chave), chave });
   expect(nota.status).toBe('portal');
