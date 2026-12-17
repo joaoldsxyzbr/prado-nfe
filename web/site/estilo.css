@@ -1,0 +1,141 @@
+/* Estilo do site Prado NF-e v2: mesma paleta do v1, mais os cartões da fila. */
+:root {
+  --texto: #1c2430;
+  --suave: #6b7684;
+  --linha: #d8dee6;
+  --papel: #f6f8fa;
+  --azul: #1d5bbf;
+  --ok: #1a7f4b;
+  --alerta: #9a6700;
+  --erro: #b3261e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.5 system-ui, -apple-system, sans-serif;
+  color: var(--texto);
+  background: #fff;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 12px 24px;
+  background: var(--papel);
+  border-bottom: 1px solid var(--linha);
+}
+h1 { font-size: 18px; margin: 0; }
+nav { display: flex; gap: 4px; }
+.aba {
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--suave);
+  padding: 8px 12px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.aba.ativa { color: var(--texto); border-bottom-color: var(--azul); font-weight: 600; }
+.acoes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+button {
+  font: inherit;
+  padding: 7px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover { background: var(--papel); }
+button.acao { padding: 3px 8px; font-size: 12px; border-radius: 4px; }
+button.principal { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
+button.principal:hover { background: #174a9e; }
+a.botao {
+  font: inherit;
+  padding: 7px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--texto);
+  text-decoration: none;
+}
+a.botao:hover { background: var(--papel); }
+.suave { color: var(--suave); font-size: 13px; }
+main { padding: 16px 24px; }
+.rotulo { display: block; margin-bottom: 4px; color: var(--suave); font-size: 13px; }
+textarea, #inpBusca {
+  width: 100%;
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+textarea { resize: vertical; }
+.linhaAcoes { display: flex; gap: 10px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+/* Barra de status: sempre presente, sempre explicando o próximo passo. */
+#barra {
+  padding: 10px 14px;
+  border-left: 3px solid var(--azul);
+  background: var(--papel);
+  border-radius: 4px;
+  margin: 12px 0;
+  min-height: 20px;
+}
+#barra.aviso { border-left-color: var(--alerta); }
+#barra.erro { border-left-color: var(--erro); }
+#barra.ok { border-left-color: var(--ok); }
+/* Cartões da fila de chaves. */
+#fila { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.cartao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+.cartao .ch {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+.cartao .b {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 10px;
+  background: var(--papel);
+  border: 1px solid var(--linha);
+  color: var(--suave);
+}
+.cartao.s-acervo .b { color: var(--ok); border-color: var(--ok); }
+.cartao.s-fila .b { color: var(--azul); border-color: var(--azul); }
+.cartao.s-portal .b { color: var(--alerta); border-color: var(--alerta); }
+.cartao.s-ok .b { color: var(--ok); border-color: var(--ok); background: #eaf6ef; }
+.cartao.s-erro .b { color: var(--erro); border-color: var(--erro); background: #fdecea; }
+.cartao .info { color: var(--suave); font-size: 13px; flex: 1; min-width: 200px; }
+.cartao .acts { display: flex; gap: 4px; flex-wrap: wrap; }
+#resumo { color: var(--suave); font-size: 13px; margin: 8px 0 16px; }
+#visaoSalvas table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#visaoSalvas th, #visaoSalvas td { padding: 8px 12px; border-bottom: 1px solid var(--linha); text-align: left; }
+#visaoSalvas th { color: var(--suave); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+#visaoSalvas tbody tr { cursor: pointer; }
+#visaoSalvas tbody tr:hover { background: var(--papel); }
+td.valor { white-space: nowrap; }
+.status-completo { color: var(--ok); }
+.status-resumo, .status-portal, .status-nao { color: var(--alerta); }
+.status-evento { color: var(--suave); }
+.status-divergente, .status-invalido, .status-grande { color: var(--erro); font-weight: 600; }
+#detalhe {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: var(--papel);
+}
+#detalhe button { margin: 0 10px 10px 0; }
+#detalhe dl { display: grid; grid-template-columns: 180px 1fr; gap: 4px 16px; margin: 0; }
+#detalhe dt { color: var(--suave); }
+#detalhe dd { margin: 0; word-break: break-all; }
+.nota { color: var(--suave); font-size: 12px; margin: 24px; }
