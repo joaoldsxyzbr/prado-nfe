@@ -22,14 +22,14 @@ jobs:
           set -euo pipefail
           for f in web/site/*.js web/extensao/*.js; do node --check "$f"; done
 
-      - name: Instalar dependências
+      - name: Instalar dependencias
         run: npm install
 
       - name: Instalar Chromium do Playwright
         run: npx playwright install chromium --with-deps
 
-      - name: Testes do site (Chromium normal)
+      - name: Testes do site (Chromium headless)
         run: npx playwright test --project=site
 
-      - name: Testes da extensão (headed via xvfb, suporta MV3)
-        run: xvfb-run -a npx playwright test web/tests/extensao.spec.js --project=site
+      - name: Testes da extensao (headed via xvfb, suporta MV3)
+        run: xvfb-run -a npx playwright test --project=extensao
