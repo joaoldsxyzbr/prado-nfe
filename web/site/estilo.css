@@ -116,7 +116,7 @@ textarea { resize: vertical; }
 .cartao.s-erro .b { color: var(--erro); border-color: var(--erro); background: #fdecea; }
 .cartao .info { color: var(--suave); font-size: 13px; flex: 1; min-width: 200px; }
 .cartao .acts { display: flex; gap: 4px; flex-wrap: wrap; }
-#resumo { color: var(--suave); font-size: 13px; margin: 8px 0 16px; }
+#resumo, #resumoConsulta { color: var(--suave); font-size: 13px; margin: 8px 0 16px; }
 #visaoSalvas table { width: 100%; border-collapse: collapse; font-size: 14px; }
 #visaoSalvas th, #visaoSalvas td { padding: 8px 12px; border-bottom: 1px solid var(--linha); text-align: left; }
 #visaoSalvas th { color: var(--suave); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
