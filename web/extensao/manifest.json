@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Prado NF-e: Portal",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Preenche a chave no Portal da SEFAZ e entrega o XML ao site. Não clica, não baixa arquivo, não grava nada em disco.",
   "permissions": ["storage"],
   "host_permissions": [
