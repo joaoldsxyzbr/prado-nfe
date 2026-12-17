@@ -1,9 +1,10 @@
 'use strict';
 
-// Ponte entre o site (arquivo local ou pradonfe.joaolds.xyz.br) e a extensão:
-// o site pede para abrir o Portal com uma chave preenchida, pede o XML capturado
-// e recebe avisos de falha. Só aceita mensagens da própria janela; a URL é
-// validada de novo no service worker.
+// Ponte entre o site (arquivo local ou pradonfe.joaolds.xyz.br) e a extensão.
+// Regra anti-loop: o anuncio de presença acontece UMA vez, no carregamento.
+// O handler de leitura so responde — nunca reanuncia, senão o site responde
+// pedindo o XML de novo e a extensao responde reanunciando, sem fim (foi isso
+// que travou o navegador na 2.0.0).
 
 function avisar(xml) {
   window.postMessage({ tipo: 'prado:xml', xml: xml || null }, '*');
@@ -24,7 +25,7 @@ window.addEventListener('message', function (evento) {
   }
 
   if (pedido.tipo === 'prado:ler-xml') {
-    window.postMessage({ tipo: 'prado:extensao' }, '*');
+    // So responde. Nao anuncia presenca aqui.
     chrome.runtime.sendMessage({ tipo: 'prado:ler-xml' }, function (xml) {
       avisar(xml);
     });
@@ -45,7 +46,7 @@ chrome.runtime.onMessage.addListener(function (mensagem) {
   }
 });
 
-// Avisa o site que a extensão está disponível e entrega o XML já capturado.
+// Presenca anunciada uma unica vez, com o XML que ja existir em maos.
 window.postMessage({ tipo: 'prado:extensao' }, '*');
 chrome.runtime.sendMessage({ tipo: 'prado:ler-xml' }, function (xml) {
   if (xml) avisar(xml);
