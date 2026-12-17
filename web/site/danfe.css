@@ -1,0 +1,60 @@
+/* Prévia do DANFE em HTML e CSS puro: folha A4, bordas pretas, fonte pequena. */
+.folha {
+  width: 190mm;
+  min-height: 277mm;
+  margin: 6mm auto;
+  border: 0.4mm solid #000;
+  padding: 3mm;
+  font: 8.5pt/1.25 Arial, Helvetica, sans-serif;
+  color: #000;
+  background: #fff;
+  position: relative;
+}
+.marca {
+  position: absolute;
+  top: 1.5mm;
+  right: 3mm;
+  font-size: 7pt;
+  font-weight: bold;
+  color: #b3261e;
+  border: 0.3mm solid #b3261e;
+  padding: 0.5mm 2mm;
+}
+.canhoto {
+  border: 0.3mm solid #000;
+  margin-bottom: 1.5mm;
+  padding: 1.5mm;
+}
+.quadro { border: 0.3mm solid #000; margin-bottom: 1.5mm; }
+.quadro .titulo {
+  font-size: 7pt;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 0.3mm solid #000;
+  padding: 0.5mm;
+}
+.quadro .corpo { padding: 1mm 1.5mm; }
+.linha { display: flex; gap: 2mm; padding: 0.4mm 0; }
+.linha .r { color: #444; min-width: 32mm; }
+.linha .v { flex: 1; }
+.duas { display: flex; gap: 1.5mm; }
+.duas > * { flex: 1; }
+table.itens { width: 100%; border-collapse: collapse; font-size: 7pt; }
+table.itens th, table.itens td { border: 0.2mm solid #000; padding: 0.6mm 1mm; text-align: left; }
+table.itens th { background: #eee; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.rodape {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8pt;
+  font-weight: bold;
+  margin-top: 1.5mm;
+}
+.aviso-danfe { padding: 16px; color: #b3261e; }
+@media print {
+  @page { size: A4; margin: 6mm; }
+  body { background: #fff; }
+  header, nav, .nota, .linhaAcoes, #visaoConsulta, #visaoSalvas { display: none !important; }
+  #visaoDanfe { display: block !important; }
+  .folha { page-break-after: always; margin: 0; width: 100%; min-height: auto; }
+}
