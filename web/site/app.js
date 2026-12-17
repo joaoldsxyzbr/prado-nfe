@@ -3,6 +3,7 @@
 // Site do Prado NF-e v2: HTML, CSS e JS puro, sem dependências.
 // Filosofia desta versão: nada acontece sem explicação. Cada chave vira um
 // cartão com estado, e a barra de status sempre diz qual é o próximo passo.
+// Mensagens prado:* só são aceitas da própria janela (e.origin === window.origin).
 
 const LIMITE_BYTES = 20 * 1024 * 1024;
 
@@ -256,7 +257,10 @@ function desenharFila() {
     const acts = document.createElement('span');
     acts.className = 'acts';
     if (nota && podeDanfe(nota)) acts.appendChild(botaoAcao('DANFE', () => abrirDanfe(nota, 'consulta')));
-    if (nota) acts.appendChild(botaoAcao('XML', () => baixarXml(nota)));
+    if (nota) {
+      acts.appendChild(botaoAcao('XML', () => baixarXml(nota)));
+      acts.appendChild(botaoAcao('Detalhe', () => verDetalhe(nota)));
+    }
     if (info.estado === 'fila' || info.estado === 'erro') {
       acts.appendChild(botaoAcao('Consultar SEFAZ', () => abrirNoPortal(chave)));
       acts.appendChild(botaoAcao('Copiar', () => {
@@ -337,7 +341,7 @@ function abrirNoPortal(chave) {
   const url = PradoChave.ehCTe(chave) ? CTE_INICIO : NFE_CONSULTA;
   try { navigator.clipboard.writeText(chave); } catch (e) {}
   if (extensaoDisponivel) {
-    window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, '*');
+    window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, window.origin);
     definirEstado(chave, 'portal');
     statusz('Abrindo o Portal com a chave preenchida. Resolva o hCaptcha, clique Continuar e volte aqui. Se a aba não abrir, ', '', linkDoPortal(url));
   } else {
@@ -370,7 +374,7 @@ function consultar() {
   el('resumo').textContent = validas.length + ' chaves válidas: ' + noAcervo + ' no acervo, '
     + naFila + ' para o Portal' + (recusadas ? '; ' + recusadas + ' ignoradas (dígito verificador)' : '') + '.';
   if (naFila === 0) {
-    statusz('Todas as chaves já estão no acervo. Abra o DANFE ou exporte o XML direto dos cartões acima.', 'ok');
+    statusz('Todas as chaves já estão no acervo. Abra o DANFE, exporte o XML ou veja o detalhe pelos cartões acima.', 'ok');
   } else if (extensaoDisponivel) {
     statusz(naFila + ' chave(s) fora do acervo: clique em "Consultar SEFAZ" na primeira e siga a fila. O XML de cada uma chega sozinho quando você resolver o captcha.', 'aviso');
   } else {
@@ -440,7 +444,7 @@ function desenhar() {
     }
     tbody.appendChild(tr);
   }
-  const contar = s => lista.filter(n => n.status === s).countValue ? 0 : lista.filter(n => n.status === s).length;
+  const contar = s => lista.filter(n => n.status === s).length;
   const total = lista.filter(n => n.status === 'completo')
     .reduce((s, n) => s + (n.valor || 0), 0);
   el('resumo').textContent = lista.length
@@ -572,13 +576,16 @@ async function restaurarCapturas() {
 }
 
 function pedirXml() {
-  window.postMessage({ tipo: 'prado:ler-xml' }, '*');
+  window.postMessage({ tipo: 'prado:ler-xml' }, window.origin);
 }
 
 // ---------- Extensão e eventos ----------
 
+let usuarioAgiu = false;
+document.addEventListener('click', () => { usuarioAgiu = true; }, { capture: true });
+
 window.addEventListener('message', e => {
-  if (e.source !== window || !e.data) return;
+  if (e.source !== window || e.origin !== window.origin || !e.data) return;
   if (e.data.tipo === 'prado:extensao') {
     extensaoDisponivel = true;
     pedirXml();
@@ -615,8 +622,8 @@ el('btImprimir').addEventListener('click', () => window.print());
 mostrarVisao('consulta');
 statusz('Cole uma ou mais chaves de acesso (44 dígitos) e clique em Consultar. Se ainda não abriu a pasta do acervo, clique em "Abrir pasta do acervo" no topo.');
 pedirXml();
-if (!extensaoDisponivel) setTimeout(() => {
-  if (!extensaoDisponivel) {
+setTimeout(() => {
+  if (!extensaoDisponivel && !usuarioAgiu) {
     statusz('Extensão não detectada ainda. Funciona do mesmo jeito: a chave é copiada e o Portal abre; a extensão apenas preenche a chave e captura o XML sozinha.', 'aviso');
   }
 }, 1500);
