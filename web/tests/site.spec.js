@@ -58,8 +58,8 @@ test('consultar separa validas de invalidas e desenha os cartoes', async ({ page
   await page.fill('#inpChaves', boa1 + '\n' + ruim + '\n' + boa2);
   await page.click('#btConsultar');
   await expect(page.locator('.cartao')).toHaveCount(2);
-  await expect(page.locator('#resumo')).toContainText('2 chaves válidas');
-  await expect(page.locator('#resumo')).toContainText('1 ignoradas');
+  await expect(page.locator('#resumoConsulta')).toContainText('2 chaves válidas');
+  await expect(page.locator('#resumoConsulta')).toContainText('1 ignoradas');
   await expect(page.locator('.cartao .b').first()).toHaveText('NA FILA');
   await expect(page.locator('#barra')).toContainText('extensão não está instalada');
 });
