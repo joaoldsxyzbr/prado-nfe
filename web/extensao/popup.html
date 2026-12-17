@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prado NF-e: Portal</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>Prado NF-e: Portal</h1>
+<label for="inpChave">Chave de acesso (44 dígitos)</label>
+<input id="inpChave" inputmode="numeric" autocomplete="off" spellcheck="false">
+<p id="status"></p>
+<button id="btNFe" type="button">Abrir consulta NF-e</button>
+<button id="btCTe" type="button">Abrir portal CT-e</button>
+<p id="xml" class="dica"></p>
+<p class="dica">A extensão preenche a chave; o captcha e o Continuar ficam com
+você. Na página da NF-e, o XML é lido no endereço do próprio botão de download
+sem clicar nele.</p>
+<script src="chave.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
