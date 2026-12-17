@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'web/extensao/**'
       - '.github/workflows/extensao.yml'
 
 permissions:
@@ -14,10 +15,10 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar a branch da extensão
+      - name: Baixar a branch
         uses: actions/checkout@v4
         with:
-          ref: experiencia/site-e-extensao
+          ref: main
 
       - name: Conferir os arquivos
         run: |
@@ -50,14 +51,25 @@ jobs:
         run: |
           set -euo pipefail
           TAG="extensao-v$VER"
-          NOTAS="Extensão para Chrome e Edge (Manifest V3), em HTML5, CSS e JavaScript puro, sem dependências. Preenche a chave no Portal da SEFAZ, clica em Download do documento, entrega o XML ao site pradonfe.joaolds.xyz.br e guarda a cópia em Prado/Portal/(chave).xml. Baixe o zip, extraia e carregue a pasta em chrome://extensions com o modo do desenvolvedor ligado."
+          NOTAS="Extensão 2.0.0 para Chrome e Edge (Manifest V3), HTML, CSS e JS puro, sem dependências. Preenche a chave no Portal da SEFAZ, lê o XML no endereço do próprio botão de download (sem clicar) e entrega ao site. Avisa o site quando a captura falha, para a chave nunca ficar parada sem explicação. Baixe o zip, extraia e carregue a pasta em chrome://extensions com o modo do desenvolvedor ligado."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ARQ" --clobber
           else
             gh release create "$TAG" "$ARQ" \
-              --target experiencia/site-e-extensao \
+              --target main \
               --prerelease \
               --title "Extensão Prado NF-e $VER" \
               --notes "$NOTAS"
           fi
           gh release edit "$TAG" --prerelease
+
+      - name: Rebaixar releases antigas de latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for TAG in $(gh release list --limit 50 --json tagName,isLatest -q '.[] | select(.isLatest) | .tagName'); do
+            if [ "$TAG" != "extensao-v${{ steps.pacote.outputs.versao }}" ]; then
+              gh release edit "$TAG" --prerelease
+            fi
+          done
