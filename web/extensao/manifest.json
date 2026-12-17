@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Prado NF-e: Portal",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Preenche a chave no Portal da SEFAZ e entrega o XML ao site. Não clica, não baixa arquivo, não grava nada em disco.",
   "permissions": ["storage"],
   "host_permissions": [
@@ -29,7 +29,12 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["file:///*", "https://pradonfe.joaolds.xyz.br/*"],
+      "matches": [
+        "https://pradonfe.joaolds.xyz.br/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "file:///*"
+      ],
       "js": ["chave.js", "ponte.js"],
       "run_at": "document_idle"
     }
