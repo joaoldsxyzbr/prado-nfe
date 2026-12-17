@@ -1,17 +1,20 @@
-// Teste da extensão: carrega web/extensao num contexto persistente, abre o
-// site via file:// e confere o handshake. O ponto crítico é o teste anti-loop:
-// prado:extensao deve aparecer EXATAMENTE uma vez. O loop da 2.0.0 gerava
-// centenas por segundo e travava o navegador — este teste o teria pego.
-// Precisa rodar com xvfb-run em CI (Chromium headed suporta MV3).
-
 import { test, expect } from '@playwright/test';
 import path from 'path';
+import os from 'os';
+import { mkdtempSync } from 'fs';
 
 const extensao = path.resolve('web/extensao');
 const siteUrl = 'file://' + path.resolve('web/site/index.html');
 
-test('extensao: handshake unico e sem loop de mensagens', async ({ browser }) => {
-  const context = await browser.browserType().launchPersistentContext('', {
+// Cada teste precisa de um perfil proprio: launchPersistentContext recusa
+// diretorio vazio e reutilizar o mesmo perfil entre testes vaza estado da
+// extensao.
+function novoPerfil() {
+  return mkdtempSync(path.join(os.tmpdir(), 'prado-ext-'));
+}
+
+function contextoExtensao(browser) {
+  return browser.browserType().launchPersistentContext(novoPerfil(), {
     headless: false,
     args: [
       '--load-extension=' + extensao,
@@ -19,6 +22,10 @@ test('extensao: handshake unico e sem loop de mensagens', async ({ browser }) =>
       '--no-first-run'
     ]
   });
+}
+
+test('extensao: handshake unico e sem loop de mensagens', async ({ browser }) => {
+  const context = await contextoExtensao(browser);
   try {
     const page = await context.newPage();
     await page.addInitScript(() => {
@@ -32,10 +39,10 @@ test('extensao: handshake unico e sem loop de mensagens', async ({ browser }) =>
 
     await page.goto(siteUrl);
     await page.waitForFunction(() => window.__pradoContagem > 0, null, { timeout: 10000 });
-    await page.waitForTimeout(3000); // se houver loop, explode aqui
+    await page.waitForTimeout(3000); // se houver eco, a contagem explode aqui
 
     const contagem = await page.evaluate(() => window.__pradoContagem);
-    expect(contagem).toBe(1); // uma única vez: presença, sem eco
+    expect(contagem).toBe(1); // uma unica vez: presenca, sem eco
     expect(erros).toEqual([]);
   } finally {
     await context.close();
@@ -43,13 +50,7 @@ test('extensao: handshake unico e sem loop de mensagens', async ({ browser }) =>
 });
 
 test('extensao: popup valida a chave', async ({ browser }) => {
-  const context = await browser.browserType().launchPersistentContext('', {
-    headless: false,
-    args: [
-      '--load-extension=' + extensao,
-      '--disable-extensions-except=' + extensao
-    ]
-  });
+  const context = await contextoExtensao(browser);
   try {
     let sw = context.serviceWorkers()[0];
     if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 10000 });
