@@ -11,6 +11,12 @@ const LIMITE_BYTES = 20 * 1024 * 1024;
 const NFE_CONSULTA = 'https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=completa&tipoConteudo=XbSeqxE8pl8=';
 const CTE_INICIO = 'https://www.cte.fazenda.gov.br/portal/principal.aspx';
 
+// Alvo das mensagens postMessage: a origem própria quando é http(s), e '*'
+// quando é opaca (file://, onde window.origin é a STRING "null" — passar essa
+// string como targetOrigin lança exceção no Chrome; a validação de origem
+// continua no recebimento, e.origin === window.origin).
+const origemAlvo = window.origin && window.origin !== 'null' ? window.origin : '*';
+
 const STATUS = {
   completo: 'Completo', portal: 'Cópia do Portal', resumo: 'Só resumo',
   evento: 'Evento', divergente: 'Id divergente', invalido: 'Inválido',
@@ -61,10 +67,16 @@ function textoDe(doc, seletor) {
   const e = doc.querySelector(seletor);
   return e ? e.textContent.trim() : '';
 }
+// O XML da SEFAZ usa ponto decimal (xsd:decimal: "10.00"); texto humano usa
+// vírgula ("1.234,56"). Trata os dois: só normaliza milhar/vírgula quando
+// há vírgula; senão é número de XML, que já é dot-decimal. Apagar ponto em
+// "10.00" dava 1000 (bug herdado do v1, pego pelo CI).
 function numeroDe(doc, seletor) {
-  const t = textoDe(doc, seletor).replace(/\./g, '').replace(',', '.');
+  const t = textoDe(doc, seletor);
   if (t === '') return null;
-  const n = Number(t);
+  const n = t.indexOf(',') >= 0
+    ? Number(t.replace(/\./g, '').replace(',', '.'))
+    : Number(t);
   return isFinite(n) ? n : null;
 }
 function classificarPasta(caminho) {
@@ -341,7 +353,7 @@ function abrirNoPortal(chave) {
   const url = PradoChave.ehCTe(chave) ? CTE_INICIO : NFE_CONSULTA;
   try { navigator.clipboard.writeText(chave); } catch (e) {}
   if (extensaoDisponivel) {
-    window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, window.origin);
+    window.postMessage({ tipo: 'prado:abrir-portal', chave: chave, url: url }, origemAlvo);
     definirEstado(chave, 'portal');
     statusz('Abrindo o Portal com a chave preenchida. Resolva o hCaptcha, clique Continuar e volte aqui. Se a aba não abrir, ', '', linkDoPortal(url));
   } else {
@@ -365,13 +377,13 @@ function consultar() {
   const noAcervo = validas.filter(c => indice.has(c)).length;
   const naFila = validas.length - noAcervo;
   if (!validas.length) {
-    el('resumo').textContent = '';
+    el('resumoConsulta').textContent = '';
     statusz(recusadas
       ? 'Nenhuma chave válida: ' + recusadas + ' com dígito verificador errado.'
       : 'Cole uma ou mais chaves de acesso (44 dígitos).', recusadas ? 'erro' : '');
     return;
   }
-  el('resumo').textContent = validas.length + ' chaves válidas: ' + noAcervo + ' no acervo, '
+  el('resumoConsulta').textContent = validas.length + ' chaves válidas: ' + noAcervo + ' no acervo, '
     + naFila + ' para o Portal' + (recusadas ? '; ' + recusadas + ' ignoradas (dígito verificador)' : '') + '.';
   if (naFila === 0) {
     statusz('Todas as chaves já estão no acervo. Abra o DANFE, exporte o XML ou veja o detalhe pelos cartões acima.', 'ok');
@@ -381,250 +393,3 @@ function consultar() {
     statusz(naFila + ' chave(s) fora do acervo e a extensão não está instalada. O botão abre o Portal com a chave copiada; instale a extensão para preencher e capturar sozinho.', 'aviso');
   }
 }
-
-// ---------- DANFE ----------
-
-async function abrirDanfe(nota, origem) {
-  if (!podeDanfe(nota)) {
-    statusz('DANFE só para NF-e completa, cópia do Portal ou divergente. Esta nota é ' + (nota.tipo || 'desconhecida') + ' (' + STATUS[nota.status] + ').', 'aviso');
-    return;
-  }
-  origemDanfe = origem;
-  let texto;
-  try {
-    texto = await textoDaNota(nota);
-  } catch (e) {
-    statusz('Não consegui ler o XML de ' + nota.chave + '.', 'erro');
-    return;
-  }
-  el('danfe').textContent = '';
-  el('danfe').appendChild(Danfe.renderizar(texto, true));
-  el('tituloDanfe').textContent = 'Prévia interna: sem banda de transportador, marcada em cada página.';
-  mostrarVisao('danfe');
-}
-
-// ---------- Notas salvas ----------
-
-function visiveis() {
-  const bruto = el('inpBusca').value;
-  const digitos = soDigitos(bruto);
-  let teste;
-  if (digitos.length === 44) teste = n => n.chave === digitos;
-  else if (digitos.length) teste = n => n.chave.includes(digitos);
-  else {
-    const q = normaliza(bruto);
-    teste = !q ? () => true
-      : n => normaliza(n.emit).includes(q) || normaliza(n.destino).includes(q);
-  }
-  return notas.filter(teste)
-    .sort((a, b) => String(b.emissao).localeCompare(String(a.emissao)));
-}
-
-function desenhar() {
-  const lista = visiveis();
-  const tbody = el('linhas');
-  tbody.textContent = '';
-  el('vazio').hidden = lista.length > 0;
-  for (const n of lista) {
-    const tr = document.createElement('tr');
-    tr.addEventListener('click', () => mostrarDetalhe(n));
-    const celulas = [
-      ['', dataLegivel(n.emissao)],
-      ['', n.tipo],
-      ['', n.emit || '—'],
-      ['valor', moeda(n.valor)],
-      ['status status-' + n.status, STATUS[n.status] || n.status],
-      ['', n.pasta]
-    ];
-    for (const par of celulas) {
-      const td = document.createElement('td');
-      td.textContent = par[1];
-      if (par[0]) td.className = par[0];
-      tr.appendChild(td);
-    }
-    tbody.appendChild(tr);
-  }
-  const contar = s => lista.filter(n => n.status === s).length;
-  const total = lista.filter(n => n.status === 'completo')
-    .reduce((s, n) => s + (n.valor || 0), 0);
-  el('resumo').textContent = lista.length
-    ? lista.length + ' documentos: ' + contar('completo') + ' completos, '
-      + contar('portal') + ' cópias do Portal, ' + contar('resumo') + ' só resumo, '
-      + contar('evento') + ' eventos, '
-      + (contar('divergente') + contar('invalido') + contar('grande')) + ' com problema. '
-      + 'Total dos completos: ' + moeda(total)
-    : '';
-}
-
-function mostrarDetalhe(n) {
-  const painel = el('detalhe');
-  painel.hidden = false;
-  painel.textContent = '';
-  const fechar = document.createElement('button');
-  fechar.type = 'button';
-  fechar.textContent = 'Fechar';
-  fechar.addEventListener('click', () => { painel.hidden = true; });
-  painel.appendChild(fechar);
-  if (podeDanfe(n)) painel.appendChild(botaoAcao('Ver DANFE', () => abrirDanfe(n, 'salvas')));
-  const dl = document.createElement('dl');
-  const campos = [
-    ['Status', STATUS[n.status] || n.status],
-    ['Chave', n.chave || '—'],
-    ['Tipo', n.tipo],
-    ['Emitente', n.emit || '—'],
-    ['CNPJ do emitente', n.cnpjEmit || '—'],
-    ['Destinatário', n.destino || '—'],
-    ['Emissão', dataLegivel(n.emissao)],
-    ['Valor', moeda(n.valor)],
-    ['Pasta', n.pasta],
-    ['Caminho', n.caminho],
-    ['Tamanho', kb(n.tamanho)]
-  ];
-  for (const campo of campos) {
-    const dt = document.createElement('dt');
-    dt.textContent = campo[0];
-    const dd = document.createElement('dd');
-    dd.textContent = campo[1];
-    dl.appendChild(dt);
-    dl.appendChild(dd);
-  }
-  painel.appendChild(dl);
-}
-
-function verDetalhe(nota) {
-  el('inpBusca').value = nota.chave || '';
-  desenhar();
-  mostrarVisao('salvas');
-  mostrarDetalhe(nota);
-}
-
-// ---------- Visões ----------
-
-function mostrarVisao(nome) {
-  el('visaoConsulta').hidden = nome !== 'consulta';
-  el('visaoSalvas').hidden = nome !== 'salvas';
-  el('visaoDanfe').hidden = nome !== 'danfe';
-  el('btConsulta').classList.toggle('ativa', nome === 'consulta');
-  el('btSalvas').classList.toggle('ativa', nome === 'salvas');
-}
-
-// ---------- Acervo do navegador (IndexedDB) ----------
-
-const BANCO = 'prado-nfe';
-const LOJA = 'capturas';
-const LIMITE_CAPTURAS = 30;
-
-function abrirBanco() {
-  return new Promise((ok, falha) => {
-    const pedido = indexedDB.open(BANCO, 1);
-    pedido.onupgradeneeded = () => {
-      pedido.result.createObjectStore(LOJA, { keyPath: 'chave' });
-    };
-    pedido.onsuccess = () => ok(pedido.result);
-    pedido.onerror = () => falha(pedido.error);
-  });
-}
-
-async function guardarCaptura(chave, texto) {
-  try {
-    const banco = await abrirBanco();
-    await new Promise((ok, falha) => {
-      const tx = banco.transaction(LOJA, 'readwrite');
-      const loja = tx.objectStore(LOJA);
-      loja.put({ chave: chave, texto: texto, quando: Date.now() });
-      const todas = loja.getAll();
-      todas.onsuccess = () => {
-        const lista = todas.result || [];
-        if (lista.length > LIMITE_CAPTURAS) {
-          lista.sort((x, y) => x.quando - y.quando)
-            .slice(0, lista.length - LIMITE_CAPTURAS)
-            .forEach(item => loja.delete(item.chave));
-        }
-      };
-      tx.oncomplete = ok;
-      tx.onerror = () => falha(tx.error);
-    });
-  } catch (e) { /* sem IndexedDB: segue só em memória */ }
-}
-
-async function lerCapturas() {
-  try {
-    const banco = await abrirBanco();
-    return await new Promise((ok, falha) => {
-      const pedido = banco.transaction(LOJA, 'readonly').objectStore(LOJA).getAll();
-      pedido.onsuccess = () => ok(pedido.result || []);
-      pedido.onerror = () => falha(pedido.error);
-    });
-  } catch (e) { return []; }
-}
-
-async function restaurarCapturas() {
-  const salvas = await lerCapturas();
-  for (const item of salvas) {
-    if (!validaChave(item.chave) || typeof item.texto !== 'string') continue;
-    const nota = analisar(item.texto, item.chave + '.xml', 'Portal/' + item.chave + '.xml', item.texto.length);
-    if (!nota.chave) continue;
-    nota.texto = item.texto;
-    nota.origemExtensao = true;
-    notas = notas.filter(n => !(n.origemExtensao && n.chave === nota.chave));
-    notas.push(nota);
-  }
-  if (salvas.length) {
-    montarIndice();
-    desenhar();
-  }
-}
-
-function pedirXml() {
-  window.postMessage({ tipo: 'prado:ler-xml' }, window.origin);
-}
-
-// ---------- Extensão e eventos ----------
-
-let usuarioAgiu = false;
-document.addEventListener('click', () => { usuarioAgiu = true; }, { capture: true });
-
-window.addEventListener('message', e => {
-  if (e.source !== window || e.origin !== window.origin || !e.data) return;
-  if (e.data.tipo === 'prado:extensao') {
-    extensaoDisponivel = true;
-    pedirXml();
-    desenharFila();
-    return;
-  }
-  if (e.data.tipo === 'prado:xml') {
-    extensaoDisponivel = true;
-    incorporarXml(e.data.xml);
-  }
-  if (e.data.tipo === 'prado:falha') {
-    extensaoDisponivel = true;
-    registrarFalha(e.data.falha);
-  }
-});
-
-window.addEventListener('focus', pedirXml);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pedirXml(); });
-
-el('btPasta').addEventListener('click', abrirPasta);
-el('inpPasta').addEventListener('change', e => {
-  const entradas = Array.from(e.target.files)
-    .filter(f => /\.xml$/i.test(f.name))
-    .map(f => ({ arquivo: f, caminho: f.webkitRelativePath || f.name }));
-  lerEntradas(entradas);
-});
-el('inpBusca').addEventListener('input', desenhar);
-el('btConsulta').addEventListener('click', () => mostrarVisao('consulta'));
-el('btSalvas').addEventListener('click', () => mostrarVisao('salvas'));
-el('btConsultar').addEventListener('click', () => { consultar(); });
-el('btVoltarLista').addEventListener('click', () => mostrarVisao(origemDanfe));
-el('btImprimir').addEventListener('click', () => window.print());
-
-mostrarVisao('consulta');
-statusz('Cole uma ou mais chaves de acesso (44 dígitos) e clique em Consultar. Se ainda não abriu a pasta do acervo, clique em "Abrir pasta do acervo" no topo.');
-pedirXml();
-setTimeout(() => {
-  if (!extensaoDisponivel && !usuarioAgiu) {
-    statusz('Extensão não detectada ainda. Funciona do mesmo jeito: a chave é copiada e o Portal abre; a extensão apenas preenche a chave e captura o XML sozinha.', 'aviso');
-  }
-}, 1500);
-restaurarCapturas();
