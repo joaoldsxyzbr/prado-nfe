@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Prado NF-e: Portal",
+  "version": "2.0.0",
+  "description": "Preenche a chave no Portal da SEFAZ e entrega o XML ao site. Não clica, não baixa arquivo, não grava nada em disco.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://nfe.fazenda.gov.br/*",
+    "https://www.nfe.fazenda.gov.br/*",
+    "https://cte.fazenda.gov.br/*",
+    "https://www.cte.fazenda.gov.br/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Prado NF-e: Portal"
+  },
+  "background": {
+    "service_worker": "fundo.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://nfe.fazenda.gov.br/*",
+        "https://www.nfe.fazenda.gov.br/*",
+        "https://cte.fazenda.gov.br/*",
+        "https://www.cte.fazenda.gov.br/*"
+      ],
+      "js": ["chave.js", "conteudo.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["file:///*", "https://pradonfe.joaolds.xyz.br/*"],
+      "js": ["chave.js", "ponte.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
