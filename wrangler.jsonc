@@ -5,8 +5,5 @@
   "assets": {
     "directory": "./web/site",
     "not_found_handling": "none"
-  },
-  "observability": {
-    "enabled": true
   }
 }
