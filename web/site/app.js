@@ -440,7 +440,7 @@ function desenhar() {
     }
     tbody.appendChild(tr);
   }
-  const contar = s => lista.filter(n => n.status === s).length;
+  const contar = s => lista.filter(n => n.status === s).countValue ? 0 : lista.filter(n => n.status === s).length;
   const total = lista.filter(n => n.status === 'completo')
     .reduce((s, n) => s + (n.valor || 0), 0);
   el('resumo').textContent = lista.length
@@ -613,7 +613,7 @@ el('btVoltarLista').addEventListener('click', () => mostrarVisao(origemDanfe));
 el('btImprimir').addEventListener('click', () => window.print());
 
 mostrarVisao('consulta');
-statusz('Cole uma ou mais chaves de acesso (44 dígitos) e clique em Consultar. Se ainda não abriu a pasta do acervo, clique em "Abrir pasta do acervo" no topo.'); '');
+statusz('Cole uma ou mais chaves de acesso (44 dígitos) e clique em Consultar. Se ainda não abriu a pasta do acervo, clique em "Abrir pasta do acervo" no topo.');
 pedirXml();
 if (!extensaoDisponivel) setTimeout(() => {
   if (!extensaoDisponivel) {
