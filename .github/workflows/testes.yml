@@ -1,0 +1,35 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sintaxe dos scripts
+        run: |
+          set -euo pipefail
+          for f in web/site/*.js web/extensao/*.js; do node --check "$f"; done
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install chromium --with-deps
+
+      - name: Testes do site (Chromium normal)
+        run: npx playwright test --project=site
+
+      - name: Testes da extensão (headed via xvfb, suporta MV3)
+        run: xvfb-run -a npx playwright test web/tests/extensao.spec.js --project=site

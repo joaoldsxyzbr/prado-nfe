@@ -5,9 +5,11 @@
   "type": "module",
   "description": "Site e extensão do Prado NF-e: HTML, CSS e JS puro, sem dependências.",
   "scripts": {
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "playwright test"
   },
   "devDependencies": {
-    "wrangler": "^4.20.0"
+    "wrangler": "^4.20.0",
+    "@playwright/test": "^1.55.0"
   }
 }
