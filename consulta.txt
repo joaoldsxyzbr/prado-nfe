@@ -1,0 +1,9 @@
+2 de 2 com XML
+Início sem busca geral: True
+Notas separadas e volta: True
+Ações de XML visíveis por inteiro: True
+Portal usa a segunda chave selecionada: True
+Portal separado do XML de consulta: True
+930x600 texto 1x: cabeçalho=True comandos=True link=True semSobreposicao=True linkY=126 areaY=131 dpi=96
+930x600 texto 1.25x: cabeçalho=True comandos=True link=True semSobreposicao=True linkY=162 areaY=162 dpi=96
+900x560 texto 1.5x: cabeçalho=True comandos=True link=True semSobreposicao=True linkY=211 areaY=211 dpi=96
