@@ -24,15 +24,22 @@ test('extensao_inicial_deve_ser_mv3_local_e_com_permissoes_minimas', async () =>
   assert.equal(manifest.background.type, 'module');
   assert.deepEqual(manifest.host_permissions, ['https://www.nfe.fazenda.gov.br/*']);
   assert.deepEqual(manifest.permissions.sort(), ['downloads', 'scripting', 'tabs']);
-  assert.equal(manifest.externally_connectable, undefined);
+  assert.deepEqual(manifest.externally_connectable, {
+    matches: ['https://pradonfe.joaolds.xyz.br/*']
+  });
   await ler(`extension/${manifest.background.service_worker}`);
   await ler('extension/portal.js');
 });
 
 test('worker_deve_usar_assets_estaticos_sem_dependencias', async () => {
-  const config = await ler('wrangler.jsonc');
-  assert.match(config, /"main"\s*:\s*"src\/worker\.mjs"/);
-  assert.match(config, /"directory"\s*:\s*"\.\/public"/);
-  assert.match(config, /"binding"\s*:\s*"ASSETS"/);
-  assert.doesNotMatch(config, /node_modules|npm install/);
+  const texto = await ler('wrangler.jsonc');
+  const config = JSON.parse(texto);
+  assert.equal(config.main, 'src/worker.mjs');
+  assert.equal(config.assets.directory, './public');
+  assert.equal(config.assets.binding, 'ASSETS');
+  assert.deepEqual(config.routes, [{
+    pattern: 'pradonfe.joaolds.xyz.br',
+    custom_domain: true
+  }]);
+  assert.doesNotMatch(texto, /node_modules|npm install/);
 });

@@ -28,7 +28,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - DANFE em PDF e pacote ZIP.
 - Seleção automática do certificado A1.
 - Cadastro de usuários, banco de dados e armazenamento de XML no Worker.
-- Deploy ou publicação na main.
+- Deploy no Cloudflare nesta etapa.
 
 ## 3. Requisitos não funcionais
 
@@ -36,7 +36,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - RNF-02: todo o código da extensão deve estar no pacote local, em Manifest V3.
 - RNF-03: nenhum script inline, eval ou código fiscal inserido como HTML.
 - RNF-04: o Worker não recebe chaves, XML, certificado, senha ou chave privada.
-- RNF-05: a extensão só pode acessar o host oficial do Portal da NF-e até que a origem do site seja confirmada.
+- RNF-05: a extensão acessa somente o host oficial do Portal da NF-e e aceita conexões web somente de https://pradonfe.joaolds.xyz.br.
 - RNF-06: a interface deve informar progresso e erro por chave, com região aria-live.
 - RNF-07: testes automatizados usam somente node:test e arquivos fictícios.
 
@@ -47,6 +47,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Dado um item aguardando captcha, quando João resolver o desafio, então o item deve voltar a processando sem nova ação na interface.
 - Dado um XML baixado, quando sua chave não conferir com a consulta, então o arquivo deve ser recusado e o item deve ficar com erro.
 - Dado o Worker em execução, quando um asset for retornado, então a resposta deve conter CSP sem unsafe-inline e os demais cabeçalhos de segurança.
+- Dada a configuração do projeto, quando ela for validada, então o Worker e a extensão devem usar somente o domínio pradonfe.joaolds.xyz.br.
 - Dado o pacote inicial, quando os testes forem executados, então todos devem passar sem instalar pacotes.
 
 ## 5. Riscos e mitigações
@@ -55,12 +56,17 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Novo hCaptcha durante o lote: pausar novamente, sem tentar contornar.
 - Aviso de certificado ou múltiplos downloads: exibir instrução e interromper somente o item afetado.
 - XML malicioso ou divergente: rejeitar DTD, parsererror, tipo incorreto e divergência de chave.
-- Origem do site e ID da extensão ainda não definidos: manter a conexão externa desabilitada até configuração explícita.
+- ID da extensão ainda não definido: manter o envio do site desabilitado e validar a origem de toda mensagem recebida.
 - Ausência de teste real: não declarar a automação pronta antes de validar no Windows com A1 e Portal oficial.
 
-## 6. Questões em aberto
+## 6. Decisões confirmadas
 
-- Nome e domínio do Worker: A CONFIRMAR.
-- ID definitivo da extensão e origem permitida: A CONFIRMAR.
+- Domínio planejado do Worker: https://pradonfe.joaolds.xyz.br.
+- Origem permitida na extensão: https://pradonfe.joaolds.xyz.br/*.
+- DNS, certificado e deploy do domínio permanecem pendentes.
+
+## 7. Questões em aberto
+
+- ID definitivo da extensão: A CONFIRMAR.
 - Quantidade máxima de chaves e intervalo entre consultas: A CONFIRMAR.
 - Suporte futuro a CT-e, PDF e ZIP: A CONFIRMAR.

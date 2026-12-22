@@ -14,5 +14,10 @@
   ],
   "host_permissions": [
     "https://www.nfe.fazenda.gov.br/*"
-  ]
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://pradonfe.joaolds.xyz.br/*"
+    ]
+  }
 }
