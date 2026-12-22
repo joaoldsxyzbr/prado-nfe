@@ -3,21 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0d10">
+  <meta name="description" content="Interface minimalista para consulta de NF-e pelo Portal Nacional.">
   <title>Prado NF-e</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <main class="pagina">
-    <h1>Prado NF-e</h1>
-    <p>Consulta de NF-e pelo Portal Nacional, com hCaptcha manual.</p>
+    <header class="cabecalho">
+      <h1>Prado NF-e</h1>
+      <p>Consulta pelo Portal Nacional, com hCaptcha manual.</p>
+    </header>
 
-    <label for="chaves">Chaves de acesso</label>
-    <textarea id="chaves" rows="8" placeholder="Uma chave por linha, ou separadas por vírgula e ponto e vírgula"></textarea>
+    <section class="consulta" aria-label="Nova consulta">
+      <label for="chaves">Chaves de acesso</label>
+      <textarea id="chaves" rows="6" placeholder="Uma chave por linha" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="ajuda-chaves"></textarea>
+      <p id="ajuda-chaves" class="ajuda">Use linha, vírgula ou ponto e vírgula para separar as chaves.</p>
 
-    <button id="iniciar" type="button">Iniciar consulta</button>
-    <p id="status" role="status" aria-live="polite"></p>
+      <button id="iniciar" type="button">Iniciar consulta</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+
     <section id="resultado" aria-label="Resultado das consultas"></section>
   </main>
   <script type="module" src="./js/app.mjs"></script>
 </body>
 </html>
+

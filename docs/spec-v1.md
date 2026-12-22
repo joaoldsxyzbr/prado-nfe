@@ -19,13 +19,14 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - RF-07: exibir o DANFE em HTML/CSS a partir do XML validado e permitir baixar o XML individual.
 - RF-08: permitir cancelar o lote e repetir somente as chaves com erro.
 - RF-09: servir o site por Cloudflare Workers Assets com cabeçalhos mínimos de segurança.
+- RF-10: disponibilizar a extensão em release versionada, com ZIP de instalação e manifesto na raiz.
 
 ### Não objetivos da v1
 
 - Consulta direta à SEFAZ ou Distribuição DF-e.
 - Contorno, resolução automática ou ocultação de hCaptcha.
 - CT-e, NFC-e e outros documentos fiscais.
-- DANFE em PDF e pacote ZIP.
+- DANFE em PDF e pacote ZIP de documentos fiscais. A distribuição da extensão em ZIP é permitida.
 - Seleção automática do certificado A1.
 - Cadastro de usuários, banco de dados e armazenamento de XML no Worker.
 - Deploy no Cloudflare nesta etapa.
@@ -39,6 +40,8 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - RNF-05: a extensão acessa somente o host oficial do Portal da NF-e e aceita conexões web somente de https://pradonfe.joaolds.xyz.br.
 - RNF-06: a interface deve informar progresso e erro por chave, com região aria-live.
 - RNF-07: testes automatizados usam somente node:test e arquivos fictícios.
+- RNF-08: a interface deve ser minimalista, escura por padrão, responsiva e fluida, com transições curtas e suporte a `prefers-reduced-motion`.
+- RNF-09: a extensão deve ser distribuída em ZIP com `manifest.json` na raiz e versão semântica visível no manifesto.
 
 ## 4. Critérios de aceitação
 
@@ -49,6 +52,8 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Dado o Worker em execução, quando um asset for retornado, então a resposta deve conter CSP sem unsafe-inline e os demais cabeçalhos de segurança.
 - Dada a configuração do projeto, quando ela for validada, então o Worker e a extensão devem usar somente o domínio pradonfe.joaolds.xyz.br.
 - Dado o pacote inicial, quando os testes forem executados, então todos devem passar sem instalar pacotes.
+- Dado o site estático, quando for renderizado, então deve usar tema escuro, layout responsivo e movimento reduzido quando solicitado pelo sistema.
+- Dado o pacote da extensão v0.0.1, quando for extraído, então `manifest.json` deve estar na raiz e indicar a versão 0.0.1.
 
 ## 5. Riscos e mitigações
 
@@ -63,6 +68,8 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 
 - Domínio planejado do Worker: https://pradonfe.joaolds.xyz.br.
 - Origem permitida na extensão: https://pradonfe.joaolds.xyz.br/*.
+- Interface escura por padrão, minimalista e sem dependências externas.
+- Versão inicial da extensão: v0.0.1, distribuída em ZIP pelo GitHub Releases.
 - DNS, certificado e deploy do domínio permanecem pendentes.
 
 ## 7. Questões em aberto

@@ -11,6 +11,9 @@ test('site_inicial_deve_ser_estatico_e_acessivel', async () => {
   assert.match(html, /<textarea[^>]*id="chaves"/);
   assert.match(html, /<button[^>]*id="iniciar"/);
   assert.match(html, /aria-live="polite"/);
+  assert.match(html, /<meta name="theme-color" content="#0b0d10">/);
+  assert.match(html, /<meta name="description"/);
+  assert.match(html, /<textarea[^>]*spellcheck="false"/);
   assert.match(html, /<script type="module" src="\.\/js\/app\.mjs"><\/script>/);
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\//i);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
@@ -21,6 +24,7 @@ test('site_inicial_deve_ser_estatico_e_acessivel', async () => {
 test('extensao_inicial_deve_ser_mv3_local_e_com_permissoes_minimas', async () => {
   const manifest = JSON.parse(await ler('extension/manifest.json'));
   assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.version, '0.0.1');
   assert.equal(manifest.background.type, 'module');
   assert.deepEqual(manifest.host_permissions, ['https://www.nfe.fazenda.gov.br/*']);
   assert.deepEqual(manifest.permissions.sort(), ['downloads', 'scripting', 'tabs']);
@@ -29,6 +33,24 @@ test('extensao_inicial_deve_ser_mv3_local_e_com_permissoes_minimas', async () =>
   });
   await ler(`extension/${manifest.background.service_worker}`);
   await ler('extension/portal.js');
+});
+
+test('site_deve_ser_escuro_fluido_e_respeitar_movimento_reduzido', async () => {
+  const css = await ler('public/styles.css');
+  assert.match(css, /color-scheme:\s*dark/);
+  assert.match(css, /font-family:\s*system-ui/);
+  assert.match(css, /clamp\(/);
+  assert.match(css, /transition:/);
+  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/);
+  assert.doesNotMatch(css, /@import|https?:\/\//i);
+});
+
+test('release_v0_0_1_deve_ter_pacote_e_instrucoes_de_instalacao', async () => {
+  const notas = await ler('docs/release-v0.0.1.md');
+  assert.match(notas, /# Release v0\.0\.1/);
+  assert.match(notas, /prado-nfe-extensao-v0\.0\.1\.zip/);
+  assert.match(notas, /Carregar sem compactação/);
+  assert.match(notas, /A consulta real ainda não está implementada/);
 });
 
 test('worker_deve_usar_assets_estaticos_sem_dependencias', async () => {
