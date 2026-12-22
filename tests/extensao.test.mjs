@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ID_EXTENSAO, verificarExtensao } from '../public/js/extensao.mjs';
 
-const ID_ESPERADO = 'ojbimoiboekedibfadoadbepioagoekk';
+const ID_ESPERADO = 'fllemehpcaoenidmjfimigedaklcadaf';
 
 test('deve_usar_o_id_valido_informado_por_joao', () => {
   assert.equal(ID_EXTENSAO, ID_ESPERADO);

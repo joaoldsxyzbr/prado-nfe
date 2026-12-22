@@ -22,7 +22,7 @@ Estado atual: interface escura minimalista e extensão v0.0.2 com teste de conex
 
 ## Extensão
 
-A versão atual é 0.0.2. O ID informado por João é `ojbimoiboekedibfadoadbepioagoekk`.
+A versão atual é 0.0.2. O ID informado por João é `fllemehpcaoenidmjfimigedaklcadaf`.
 
 O teste envia somente uma mensagem de status. Ele não lê nem envia as chaves digitadas no site.
 

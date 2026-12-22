@@ -72,7 +72,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 
 - Domínio publicado por João: https://pradonfe.joaolds.xyz.br.
 - Origem permitida na extensão: https://pradonfe.joaolds.xyz.br/*.
-- ID informado por João: `ojbimoiboekedibfadoadbepioagoekk`.
+- ID informado por João: `fllemehpcaoenidmjfimigedaklcadaf`.
 - Interface escura por padrão, minimalista e sem dependências externas.
 - Versão inicial da extensão: v0.0.1, distribuída em ZIP pelo GitHub Releases.
 - Versão com teste de conexão: v0.0.2.

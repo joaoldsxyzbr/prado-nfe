@@ -19,7 +19,7 @@ O ZIP deve conter `manifest.json` na raiz, sem uma pasta adicional.
 1. Extraia `prado-nfe-extensao-v0.0.2.zip` na mesma pasta usada na instalação atual e substitua os arquivos.
 2. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge.
 3. Clique em Recarregar na extensão Prado NF-e Portal.
-4. Confira se o ID continua sendo `ojbimoiboekedibfadoadbepioagoekk`.
+4. Confira se o ID exibido é o mesmo configurado no site.
 5. Abra o site e clique em Testar conexão.
 
 Carregar a extensão como uma nova instalação em outra pasta pode mudar o ID. Nesse caso, o ID do site precisará ser atualizado.

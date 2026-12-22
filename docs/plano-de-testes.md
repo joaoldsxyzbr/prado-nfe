@@ -27,7 +27,7 @@ Somente chaves e XMLs fictícios. Nenhum certificado, senha, XML fiscal real ou 
 ## Validação manual obrigatória antes de declarar a v1 pronta
 
 1. Extrair o ZIP da v0.0.2 na mesma pasta da instalação atual e recarregar a extensão.
-2. Confirmar a versão 0.0.2 e o ID `ojbimoiboekedibfadoadbepioagoekk` no Chrome ou Edge.
+2. Confirmar a versão 0.0.2 e o ID `fllemehpcaoenidmjfimigedaklcadaf` no Chrome ou Edge.
 3. Publicar o site e clicar em Testar conexão, conferindo a mensagem com a versão 0.0.2.
 4. Confirmar que o teste não lê nem envia as chaves digitadas.
 5. Consultar uma NF-e fictícia ou de teste quando a automação estiver implementada.

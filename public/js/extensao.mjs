@@ -1,6 +1,6 @@
 'use strict';
 
-export const ID_EXTENSAO = 'ojbimoiboekedibfadoadbepioagoekk';
+export const ID_EXTENSAO = 'fllemehpcaoenidmjfimigedaklcadaf';
 
 const ERRO_AUSENTE = 'A extensão não foi detectada. Instale-a e libere o acesso a este site.';
 const ERRO_CONEXAO = 'Não foi possível conectar. Confira se a extensão está ativa, se o ID não mudou e se o acesso a este site está liberado.';
