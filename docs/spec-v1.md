@@ -20,6 +20,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - RF-08: permitir cancelar o lote e repetir somente as chaves com erro.
 - RF-09: servir o site por Cloudflare Workers Assets com cabeçalhos mínimos de segurança.
 - RF-10: disponibilizar a extensão em release versionada, com ZIP de instalação e manifesto na raiz.
+- RF-11: validar a conexão entre site e extensão com uma mensagem de status, sem ler ou enviar as chaves digitadas.
 
 ### Não objetivos da v1
 
@@ -29,7 +30,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - DANFE em PDF e pacote ZIP de documentos fiscais. A distribuição da extensão em ZIP é permitida.
 - Seleção automática do certificado A1.
 - Cadastro de usuários, banco de dados e armazenamento de XML no Worker.
-- Deploy no Cloudflare nesta etapa.
+- Deploy pelo Vibe sem autorização explícita separada.
 
 ## 3. Requisitos não funcionais
 
@@ -42,6 +43,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - RNF-07: testes automatizados usam somente node:test e arquivos fictícios.
 - RNF-08: a interface deve ser minimalista, escura por padrão, responsiva e fluida, com transições curtas e suporte a `prefers-reduced-motion`.
 - RNF-09: a extensão deve ser distribuída em ZIP com `manifest.json` na raiz e versão semântica visível no manifesto.
+- RNF-10: a conexão deve validar o ID, a origem e o formato das mensagens. Origens não permitidas não devem receber resposta.
 
 ## 4. Critérios de aceitação
 
@@ -54,6 +56,8 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Dado o pacote inicial, quando os testes forem executados, então todos devem passar sem instalar pacotes.
 - Dado o site estático, quando for renderizado, então deve usar tema escuro, layout responsivo e movimento reduzido quando solicitado pelo sistema.
 - Dado o pacote da extensão v0.0.1, quando for extraído, então `manifest.json` deve estar na raiz e indicar a versão 0.0.1.
+- Dado o site oficial, quando solicitar status à extensão, então a resposta deve informar a versão e que a consulta real está pendente, sem receber chaves.
+- Dada uma origem diferente de https://pradonfe.joaolds.xyz.br, quando ela solicitar status, então a extensão não deve responder.
 
 ## 5. Riscos e mitigações
 
@@ -61,19 +65,20 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Novo hCaptcha durante o lote: pausar novamente, sem tentar contornar.
 - Aviso de certificado ou múltiplos downloads: exibir instrução e interromper somente o item afetado.
 - XML malicioso ou divergente: rejeitar DTD, parsererror, tipo incorreto e divergência de chave.
-- ID da extensão ainda não definido: manter o envio do site desabilitado e validar a origem de toda mensagem recebida.
+- ID pode mudar ao carregar a extensão descompactada de outra pasta: atualizar na mesma pasta ou adotar uma chave pública e atualizar o ID no site.
 - Ausência de teste real: não declarar a automação pronta antes de validar no Windows com A1 e Portal oficial.
 
 ## 6. Decisões confirmadas
 
-- Domínio planejado do Worker: https://pradonfe.joaolds.xyz.br.
+- Domínio publicado por João: https://pradonfe.joaolds.xyz.br.
 - Origem permitida na extensão: https://pradonfe.joaolds.xyz.br/*.
+- ID informado por João: `ojbimoiboekedibfadoadbepioagoekk`.
 - Interface escura por padrão, minimalista e sem dependências externas.
 - Versão inicial da extensão: v0.0.1, distribuída em ZIP pelo GitHub Releases.
-- DNS, certificado e deploy do domínio permanecem pendentes.
+- Versão com teste de conexão: v0.0.2.
+- Novas publicações pelo Vibe continuam exigindo autorização separada.
 
 ## 7. Questões em aberto
 
-- ID definitivo da extensão: A CONFIRMAR.
 - Quantidade máxima de chaves e intervalo entre consultas: A CONFIRMAR.
 - Suporte futuro a CT-e, PDF e ZIP: A CONFIRMAR.

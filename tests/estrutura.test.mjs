@@ -9,7 +9,8 @@ test('site_inicial_deve_ser_estatico_e_acessivel', async () => {
   const html = await ler('public/index.html');
   assert.match(html, /<html lang="pt-BR">/);
   assert.match(html, /<textarea[^>]*id="chaves"/);
-  assert.match(html, /<button[^>]*id="iniciar"/);
+  assert.match(html, /<button[^>]*id="iniciar"[^>]*>Testar conexão<\/button>/);
+  assert.match(html, /O teste não envia as chaves/);
   assert.match(html, /aria-live="polite"/);
   assert.match(html, /<meta name="theme-color" content="#0b0d10">/);
   assert.match(html, /<meta name="description"/);
@@ -19,20 +20,26 @@ test('site_inicial_deve_ser_estatico_e_acessivel', async () => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
   await ler('public/styles.css');
   await ler('public/js/app.mjs');
+  await ler('public/js/extensao.mjs');
 });
 
 test('extensao_inicial_deve_ser_mv3_local_e_com_permissoes_minimas', async () => {
   const manifest = JSON.parse(await ler('extension/manifest.json'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '0.0.1');
+  assert.equal(manifest.version, '0.0.2');
   assert.equal(manifest.background.type, 'module');
   assert.deepEqual(manifest.host_permissions, ['https://www.nfe.fazenda.gov.br/*']);
   assert.deepEqual(manifest.permissions.sort(), ['downloads', 'scripting', 'tabs']);
   assert.deepEqual(manifest.externally_connectable, {
     matches: ['https://pradonfe.joaolds.xyz.br/*']
   });
-  await ler(`extension/${manifest.background.service_worker}`);
+  const background = await ler(`extension/${manifest.background.service_worker}`);
+  assert.match(background, /onMessageExternal\.addListener\(tratarMensagemExterna\)/);
+  await ler('extension/protocolo.mjs');
   await ler('extension/portal.js');
+
+  const { VERSAO_EXTENSAO } = await import('../extension/protocolo.mjs');
+  assert.equal(VERSAO_EXTENSAO, manifest.version);
 });
 
 test('site_deve_ser_escuro_fluido_e_respeitar_movimento_reduzido', async () => {
@@ -50,6 +57,15 @@ test('release_v0_0_1_deve_ter_pacote_e_instrucoes_de_instalacao', async () => {
   assert.match(notas, /# Release v0\.0\.1/);
   assert.match(notas, /prado-nfe-extensao-v0\.0\.1\.zip/);
   assert.match(notas, /Carregar sem compactação/);
+  assert.match(notas, /A consulta real ainda não está implementada/);
+});
+
+test('release_v0_0_2_deve_preservar_o_id_e_documentar_o_teste_de_conexao', async () => {
+  const notas = await ler('docs/release-v0.0.2.md');
+  assert.match(notas, /# Release v0\.0\.2/);
+  assert.match(notas, /prado-nfe-extensao-v0\.0\.2\.zip/);
+  assert.match(notas, /mesma pasta/);
+  assert.match(notas, /teste de conexão/);
   assert.match(notas, /A consulta real ainda não está implementada/);
 });
 
