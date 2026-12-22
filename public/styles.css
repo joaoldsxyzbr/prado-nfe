@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #17202a;
+  background: #f4f6f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.pagina {
+  width: min(52rem, calc(100% - 2rem));
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: #ffffff;
+  border: 1px solid #d7dde3;
+  border-radius: 0.5rem;
+}
+
+label,
+textarea,
+button {
+  display: block;
+  width: 100%;
+}
+
+label {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+textarea {
+  padding: 0.75rem;
+  font: 1rem/1.5 ui-monospace, monospace;
+  resize: vertical;
+}
+
+button {
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  color: #ffffff;
+  background: #175cd3;
+  border: 0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+button:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #f79009;
+  outline-offset: 2px;
+}
+
+#status {
+  min-height: 1.5rem;
+}

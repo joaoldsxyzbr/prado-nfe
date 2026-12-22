@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prado NF-e</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="pagina">
+    <h1>Prado NF-e</h1>
+    <p>Consulta de NF-e pelo Portal Nacional, com hCaptcha manual.</p>
+
+    <label for="chaves">Chaves de acesso</label>
+    <textarea id="chaves" rows="8" placeholder="Uma chave por linha, ou separadas por vírgula e ponto e vírgula"></textarea>
+
+    <button id="iniciar" type="button">Iniciar consulta</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="resultado" aria-label="Resultado das consultas"></section>
+  </main>
+  <script type="module" src="./js/app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Prado NF-e — Portal",
+  "version": "0.1.0",
+  "description": "Estrutura inicial para consulta de NF-e pelo Portal Nacional.",
+  "background": {
+    "service_worker": "background.mjs",
+    "type": "module"
+  },
+  "permissions": [
+    "downloads",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://www.nfe.fazenda.gov.br/*"
+  ]
+}

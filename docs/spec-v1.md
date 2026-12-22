@@ -1,0 +1,66 @@
+# Especificação da v1 — Prado NF-e web
+
+## 1. Resumo executivo
+
+Alternativa pessoal ao FSist para consultar NF-e pela chave de acesso. O site recebe uma ou várias chaves e uma extensão Chromium automatiza a consulta pública do Portal Nacional da NF-e. O hCaptcha é resolvido manualmente por João; depois, o fluxo deve retomar automaticamente.
+
+A v1 não usa web service da SEFAZ, não contorna captcha e não envia certificado ou XML ao Worker.
+
+## 2. Objetivos e não objetivos
+
+### Objetivos
+
+- RF-01: aceitar chaves separadas por linha, vírgula ou ponto e vírgula, admitindo espaços, pontos e hífens na formatação.
+- RF-02: validar chave NF-e com 44 dígitos e dígito verificador, recusando vazias, alfanuméricas, incompletas e duplicadas.
+- RF-03: exibir o estado de cada chave: pendente, processando, aguardando captcha, concluída, inválida ou erro.
+- RF-04: pausar o lote quando o Portal solicitar hCaptcha e retomar automaticamente depois da resolução manual.
+- RF-05: preencher e enviar a consulta no Portal Nacional da NF-e pela extensão.
+- RF-06: capturar somente o download oficial do XML e confirmar que o XML pertence à chave consultada.
+- RF-07: exibir o DANFE em HTML/CSS a partir do XML validado e permitir baixar o XML individual.
+- RF-08: permitir cancelar o lote e repetir somente as chaves com erro.
+- RF-09: servir o site por Cloudflare Workers Assets com cabeçalhos mínimos de segurança.
+
+### Não objetivos da v1
+
+- Consulta direta à SEFAZ ou Distribuição DF-e.
+- Contorno, resolução automática ou ocultação de hCaptcha.
+- CT-e, NFC-e e outros documentos fiscais.
+- DANFE em PDF e pacote ZIP.
+- Seleção automática do certificado A1.
+- Cadastro de usuários, banco de dados e armazenamento de XML no Worker.
+- Deploy ou publicação na main.
+
+## 3. Requisitos não funcionais
+
+- RNF-01: HTML, CSS e JavaScript puros, sem framework, biblioteca, CDN, npm ou etapa de build.
+- RNF-02: todo o código da extensão deve estar no pacote local, em Manifest V3.
+- RNF-03: nenhum script inline, eval ou código fiscal inserido como HTML.
+- RNF-04: o Worker não recebe chaves, XML, certificado, senha ou chave privada.
+- RNF-05: a extensão só pode acessar o host oficial do Portal da NF-e até que a origem do site seja confirmada.
+- RNF-06: a interface deve informar progresso e erro por chave, com região aria-live.
+- RNF-07: testes automatizados usam somente node:test e arquivos fictícios.
+
+## 4. Critérios de aceitação
+
+- Dado um texto com chaves válidas, quando o lote for preparado, então cada chave válida deve ficar pendente e cada inválida ou duplicada deve ser identificada.
+- Dado um item processando, quando o Portal pedir hCaptcha, então o item deve mudar para aguardando captcha sem avançar para outra chave.
+- Dado um item aguardando captcha, quando João resolver o desafio, então o item deve voltar a processando sem nova ação na interface.
+- Dado um XML baixado, quando sua chave não conferir com a consulta, então o arquivo deve ser recusado e o item deve ficar com erro.
+- Dado o Worker em execução, quando um asset for retornado, então a resposta deve conter CSP sem unsafe-inline e os demais cabeçalhos de segurança.
+- Dado o pacote inicial, quando os testes forem executados, então todos devem passar sem instalar pacotes.
+
+## 5. Riscos e mitigações
+
+- Mudança no HTML do Portal: isolar seletores em um adaptador e falhar de forma visível.
+- Novo hCaptcha durante o lote: pausar novamente, sem tentar contornar.
+- Aviso de certificado ou múltiplos downloads: exibir instrução e interromper somente o item afetado.
+- XML malicioso ou divergente: rejeitar DTD, parsererror, tipo incorreto e divergência de chave.
+- Origem do site e ID da extensão ainda não definidos: manter a conexão externa desabilitada até configuração explícita.
+- Ausência de teste real: não declarar a automação pronta antes de validar no Windows com A1 e Portal oficial.
+
+## 6. Questões em aberto
+
+- Nome e domínio do Worker: A CONFIRMAR.
+- ID definitivo da extensão e origem permitida: A CONFIRMAR.
+- Quantidade máxima de chaves e intervalo entre consultas: A CONFIRMAR.
+- Suporte futuro a CT-e, PDF e ZIP: A CONFIRMAR.
