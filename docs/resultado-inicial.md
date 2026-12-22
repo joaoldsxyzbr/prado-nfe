@@ -10,6 +10,7 @@
 - Worker para Workers Assets com cabeçalhos mínimos de segurança.
 - Estrutura estática inicial do site.
 - Manifesto Manifest V3 com permissões mínimas e conexão externa desabilitada.
+- Publicação inicial na main com 19 arquivos.
 
 ## Verificação executada
 
@@ -17,6 +18,7 @@
 - Leitura dos JSONs do manifesto e do Worker: aprovada.
 - Testes automatizados: 15 de 15 aprovados.
 - Pacotes instalados: nenhum.
+- Comparação entre a cópia local e a remota: 19 de 19 arquivos idênticos.
 
 O ambiente emitiu avisos sobre um recurso experimental do Node.js/Undici. Eles não alteraram o resultado dos testes.
 
@@ -29,7 +31,6 @@ O ambiente emitiu avisos sobre um recurso experimental do Node.js/Undici. Eles n
 - Renderizar o DANFE e oferecer o download individual.
 - Implementar cancelamento do lote.
 - Validar no Windows com A1, hCaptcha real e lote real.
-- Publicar os arquivos no repositório, mediante autorização.
 - Fazer deploy, mediante autorização separada.
 
-Estado atual: base local pronta para revisão. Não há consulta real funcionando nesta etapa.
+Estado atual: base publicada na main. Não há consulta real funcionando nesta etapa.
