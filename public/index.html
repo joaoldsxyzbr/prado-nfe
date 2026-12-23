@@ -13,21 +13,29 @@
   <main class="pagina">
     <header class="cabecalho">
       <h1>Prado NF-e</h1>
-      <p>Consulta pelo Portal Nacional, com hCaptcha manual.</p>
+      <p>Consulta pelo Portal Nacional, com captcha e certificado tratados manualmente.</p>
     </header>
 
     <section class="consulta" aria-label="Nova consulta">
       <label for="chaves">Chaves de acesso</label>
       <textarea id="chaves" rows="6" placeholder="Uma chave por linha" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="ajuda-chaves"></textarea>
-      <p id="ajuda-chaves" class="ajuda">Use linha, vírgula ou ponto e vírgula. O teste não envia as chaves.</p>
+      <p id="ajuda-chaves" class="ajuda">Use linha, vírgula ou ponto e vírgula. O teste não envia as chaves. Máximo de 10 chaves por lote e intervalo de 10 segundos entre os inícios.</p>
 
-      <button id="iniciar" type="button">Testar conexão</button>
+      <div class="acoes-principais">
+        <button id="consultar" type="button">Iniciar consulta</button>
+        <button id="iniciar" type="button" class="secundario">Testar conexão</button>
+      </div>
+      <div class="acoes-secundarias">
+        <button id="cancelar" type="button" class="perigo" disabled>Cancelar lote</button>
+        <button id="repetir" type="button" class="secundario" disabled>Repetir erros</button>
+      </div>
       <p id="status" role="status" aria-live="polite"></p>
     </section>
 
-    <section id="resultado" aria-label="Resultado das consultas"></section>
+    <section id="resultado" aria-label="Resultado das consultas">
+      <div id="lista-resultados"></div>
+    </section>
   </main>
   <script type="module" src="./js/app.mjs"></script>
 </body>
 </html>
-

@@ -1,15 +1,22 @@
 {
   "manifest_version": 3,
   "name": "Prado NF-e Portal",
-  "version": "0.0.2",
-  "description": "Conexão local com o site para o projeto de consulta de NF-e pelo Portal Nacional.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "102",
+  "description": "Consulta de NF-e pelo Portal Nacional com captcha e certificado tratados manualmente.",
   "background": {
     "service_worker": "background.mjs",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["https://www.nfe.fazenda.gov.br/*"],
+      "js": ["portal.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "permissions": [
-    "downloads",
-    "scripting",
+    "storage",
     "tabs"
   ],
   "host_permissions": [

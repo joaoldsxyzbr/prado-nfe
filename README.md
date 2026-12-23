@@ -2,7 +2,7 @@
 
 Projeto web pessoal para consulta de NF-e pelo Portal Nacional, usando site estático e extensão Chromium.
 
-Estado atual: interface escura minimalista e extensão v0.0.2 com teste de conexão. A automação real do Portal, o DANFE e a consulta por lote ainda não foram implementados.
+Estado atual: o código da extensão v1.0.0 e o código do site incluem consulta, lote, validação estrutural do XML e visualização do DANFE. A automação está implementada, mas a validação real no Portal Nacional ainda está pendente. Deploy e release desta versão permanecem pendentes.
 
 ## Stack
 
@@ -11,27 +11,28 @@ Estado atual: interface escura minimalista e extensão v0.0.2 com teste de conex
 - Interface escura, responsiva e com suporte a movimento reduzido.
 - Site servido por Cloudflare Workers Assets.
 - Extensão Manifest V3 com código local.
-- Testes com node:test.
+- Testes com node:test e dados fictícios.
 
 ## Documentos
 
 - `docs/spec-v1.md`: escopo, requisitos, critérios de aceite e riscos.
 - `docs/plano-de-testes.md`: testes automatizados e validação manual pendente.
-- `docs/release-v0.0.2.md`: pacote atual, atualização, limites e publicação.
+- `docs/resultado-v1.0.0.md`: resultado da integração e limites da validação atual.
+- `docs/release-v0.0.2.md`: registro da versão anterior de conexão.
 - `docs/release-v0.0.1.md`: registro da primeira versão.
 
 ## Extensão
 
-A versão atual é 0.0.2. O ID informado por João é `fllemehpcaoenidmjfimigedaklcadaf`.
+A versão do código na main é 1.0.0. O ID informado por João é `fllemehpcaoenidmjfimigedaklcadaf`.
 
-O teste envia somente uma mensagem de status. Ele não lê nem envia as chaves digitadas no site.
+O teste de conexão envia somente uma mensagem de status. Ele não lê nem envia as chaves digitadas no site. Uma consulta real envia a chave diretamente à extensão somente depois que João iniciar a consulta. O Worker não recebe chaves nem XML.
 
 Para preservar o ID em uma instalação descompactada, extraia a nova versão na mesma pasta e recarregue a extensão. Carregá-la como uma nova instalação em outra pasta pode mudar o ID.
 
-O pacote `prado-nfe-extensao-v0.0.2.zip` deve conter o manifesto na raiz. A criação da release no GitHub Releases e o upload do ZIP estão pendentes.
+Esta atualização não cria nem publica um ZIP ou uma release da versão 1.0.0.
 
 ## Testes
 
 node --test tests/*.test.mjs
 
-Nenhum comando de instalação é necessário.
+Resultado da integração: 79 testes aprovados, sem instalação de pacotes. Os testes usam simulações e não provam a interação real com o Portal, o certificado A1 ou o navegador.

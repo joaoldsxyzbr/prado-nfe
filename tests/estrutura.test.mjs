@@ -26,17 +26,25 @@ test('site_inicial_deve_ser_estatico_e_acessivel', async () => {
 test('extensao_inicial_deve_ser_mv3_local_e_com_permissoes_minimas', async () => {
   const manifest = JSON.parse(await ler('extension/manifest.json'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '0.0.2');
+  assert.equal(manifest.version, '1.0.0');
+  assert.equal(manifest.minimum_chrome_version, '102');
   assert.equal(manifest.background.type, 'module');
   assert.deepEqual(manifest.host_permissions, ['https://www.nfe.fazenda.gov.br/*']);
-  assert.deepEqual(manifest.permissions.sort(), ['downloads', 'scripting', 'tabs']);
+  assert.deepEqual(manifest.permissions.sort(), ['storage', 'tabs']);
+  assert.deepEqual(manifest.content_scripts, [{
+    matches: ['https://www.nfe.fazenda.gov.br/*'],
+    js: ['portal.js'],
+    run_at: 'document_idle'
+  }]);
   assert.deepEqual(manifest.externally_connectable, {
     matches: ['https://pradonfe.joaolds.xyz.br/*']
   });
   const background = await ler(`extension/${manifest.background.service_worker}`);
-  assert.match(background, /onMessageExternal\.addListener\(tratarMensagemExterna\)/);
+  assert.match(background, /onMessageExternal\.addListener\(/);
+  assert.match(background, /tratarMensagemExterna/);
   await ler('extension/protocolo.mjs');
   await ler('extension/portal.js');
+  await ler('extension/controlador.mjs');
 
   const { VERSAO_EXTENSAO } = await import('../extension/protocolo.mjs');
   assert.equal(VERSAO_EXTENSAO, manifest.version);

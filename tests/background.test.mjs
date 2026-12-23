@@ -27,8 +27,10 @@ test('background_deve_registrar_e_encaminhar_mensagens_externas', async () => {
 
     assert.deepEqual(resposta, {
       tipo: 'status',
-      versao: '0.0.2',
-      consultaReal: false
+      versao: '1.0.0',
+      implementada: true,
+      consultaReal: false,
+      validadaPortal: false
     });
   } finally {
     if (chromeAnterior === undefined) {

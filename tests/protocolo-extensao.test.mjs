@@ -11,7 +11,7 @@ const ORIGEM = 'https://pradonfe.joaolds.xyz.br';
 
 test('deve_configurar_a_origem_oficial_e_a_versao_da_extensao', () => {
   assert.equal(ORIGEM_PERMITIDA, ORIGEM);
-  assert.equal(VERSAO_EXTENSAO, '0.0.2');
+  assert.equal(VERSAO_EXTENSAO, '1.0.0');
   assert.equal(origemDoRemetente({ origin: ORIGEM }), ORIGEM);
 });
 
@@ -47,8 +47,10 @@ test('deve_responder_status_para_a_origem_oficial', () => {
 
   assert.deepEqual(resposta, {
     tipo: 'status',
-    versao: '0.0.2',
-    consultaReal: false
+    versao: '1.0.0',
+    implementada: true,
+    consultaReal: false,
+    validadaPortal: false
   });
 });
 

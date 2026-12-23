@@ -23,5 +23,10 @@ test('site_e_extensao_devem_trocar_status_sem_enviar_chaves', async () => {
   const resultado = await verificarExtensao({ runtime, tempoLimiteMs: 100 });
 
   assert.deepEqual(mensagemRecebida, { tipo: 'status' });
-  assert.deepEqual(resultado, { versao: '0.0.2', consultaReal: false });
+  assert.deepEqual(resultado, {
+    versao: '1.0.0',
+    implementada: true,
+    consultaReal: false,
+    validadaPortal: false
+  });
 });

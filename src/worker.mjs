@@ -9,9 +9,17 @@ const CABECALHOS_SEGURANCA = {
 
 export default {
   async fetch(request, env) {
-    const response = await env.ASSETS.fetch(request);
-    const headers = new Headers(response.headers);
+    let response;
+    try {
+      response = await env.ASSETS.fetch(request);
+    } catch {
+      response = new Response('Não foi possível carregar o recurso.', {
+        status: 500,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    }
 
+    const headers = new Headers(response.headers);
     for (const [nome, valor] of Object.entries(CABECALHOS_SEGURANCA)) {
       headers.set(nome, valor);
     }
