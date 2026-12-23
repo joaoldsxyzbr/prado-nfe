@@ -2,7 +2,7 @@
 
 Projeto web pessoal para consulta de NF-e pelo Portal Nacional, usando site estático e extensão Chromium.
 
-Estado atual: o código da extensão v1.0.0 e o código do site incluem consulta, lote, validação estrutural do XML e visualização do DANFE. A automação está implementada, mas a validação real no Portal Nacional ainda está pendente. Deploy e release desta versão permanecem pendentes.
+Estado atual: o código da extensão v1.0.0 e o código do site incluem consulta, lote, validação estrutural do XML, visualização do DANFE e códigos internos do Prado Verdinhos para fornecedores reconhecidos. A automação está implementada, mas a validação real no Portal Nacional ainda está pendente. Deploy e release desta versão permanecem pendentes.
 
 ## Stack
 
@@ -18,8 +18,13 @@ Estado atual: o código da extensão v1.0.0 e o código do site incluem consulta
 - `docs/spec-v1.md`: escopo, requisitos, critérios de aceite e riscos.
 - `docs/plano-de-testes.md`: testes automatizados e validação manual pendente.
 - `docs/resultado-v1.0.0.md`: resultado da integração e limites da validação atual.
+- `docs/verdinhos.md`: catálogo de códigos internos, fornecedores e regras de correspondência.
 - `docs/release-v0.0.2.md`: registro da versão anterior de conexão.
 - `docs/release-v0.0.1.md`: registro da primeira versão.
+
+## Prado Verdinhos
+
+Para NF-e de Fernando Klein ou Dionísio Koch, o DANFE preserva a ordem dos itens e exibe o código do fornecedor e o código interno da loja. Itens sem correspondência ficam sem código, e o resumo informa a contagem. Outros fornecedores recebem a lista simples com um aviso explicativo.
 
 ## Extensão
 
@@ -35,4 +40,4 @@ Esta atualização não cria nem publica um ZIP ou uma release da versão 1.0.0.
 
 node --test tests/*.test.mjs
 
-Resultado da integração: 79 testes aprovados, sem instalação de pacotes. Os testes usam simulações e não provam a interação real com o Portal, o certificado A1 ou o navegador.
+Resultado da integração: 88 testes aprovados, sem instalação de pacotes. Os testes usam simulações e não provam a interação real com o Portal, o certificado A1 ou o navegador.

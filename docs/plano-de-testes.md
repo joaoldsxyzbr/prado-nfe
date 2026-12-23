@@ -2,7 +2,7 @@
 
 ## Automatizados
 
-Os testes usam node:test, sem instalação de pacotes. A suíte atual tem 79 testes e cobre:
+Os testes usam node:test, sem instalação de pacotes. A suíte atual tem 88 testes e cobre:
 
 - chave válida, formatação, tamanho, caracteres, dígito verificador e duplicidade;
 - preparação do lote, limite de itens, transições, cancelamento e repetição;
@@ -11,6 +11,7 @@ Os testes usam node:test, sem instalação de pacotes. A suíte atual tem 79 tes
 - URL oficial, formulário e resposta do download simulado;
 - XML fictício, DTD, parsererror, namespace, chave, protocolo e quantidade de produtos;
 - extração e renderização do DANFE sem interpretar dados como HTML;
+- catálogo Prado Verdinhos, fornecedores reconhecidos, normalização, ordem da NF, códigos internos e contagem de itens sem correspondência;
 - download individual do XML e revogação da URL temporária;
 - cabeçalhos de segurança retornados pelo Worker;
 - estrutura estática do site, manifesto MV3 e ausência de dependências externas;
@@ -24,7 +25,7 @@ Comando de execução no ambiente de desenvolvimento:
 
 node --test tests/*.test.mjs
 
-Resultado desta integração: 79 de 79 testes aprovados.
+Resultado desta integração: 88 de 88 testes aprovados.
 
 ## Fixtures
 
@@ -43,5 +44,6 @@ Somente chaves e XMLs fictícios. Nenhum certificado, senha, XML fiscal real ou 
 9. Executar lote com sucesso, erro, duplicidade, cancelamento e repetição, usando o padrão atual de 10 chaves e 10 segundos.
 10. Confirmar permissões de certificado e múltiplos downloads no navegador.
 11. Conferir o site escuro em telas estreitas e com movimento reduzido ativado.
+12. Consultar uma NF-e real de Fernando Klein ou Dionísio Koch e conferir a ordem dos itens, os códigos internos, os itens sem código, a contagem e o valor total.
 
 Estado desta etapa: PENDENTE. Os testes automatizados não provam a comunicação em um navegador real nem a interação com o Portal oficial. A validação do XML é estrutural e não valida a assinatura criptográfica nem aplica o XSD oficial.

@@ -77,6 +77,11 @@ test('release_v0_0_2_deve_preservar_o_id_e_documentar_o_teste_de_conexao', async
   assert.match(notas, /A consulta real ainda não está implementada/);
 });
 
+test('danfe_deve_ter_estilo_proprio_para_o_resumo_verdinhos', async () => {
+  const css = await ler('public/styles.css');
+  assert.match(css, /\.danfe-verdinhos\s*\{/);
+});
+
 test('worker_deve_usar_assets_estaticos_sem_dependencias', async () => {
   const texto = await ler('wrangler.jsonc');
   const config = JSON.parse(texto);

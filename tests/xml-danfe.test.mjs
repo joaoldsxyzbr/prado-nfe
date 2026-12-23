@@ -44,6 +44,50 @@ test('deve_validar_nfeProc_ficticio_e_extrair_os_dados_do_danfe', () => {
   assert.equal(dados.ambiente, 'Homologação');
 });
 
+test('deve_aplicar_codigos_internos_ao_extrair_o_danfe', () => {
+  const documento = criarDocumentoNfe({
+    nomeEmitente: 'Fernando Klein ME',
+    descricoes: ['ALFACE AMERICANA', 'TOMATE ITALIANO', 'COUVE MACO']
+  });
+
+  const dados = extrairDadosDanfe(documento);
+
+  assert.equal(dados.verdinhos.aplicavel, true);
+  assert.equal(dados.verdinhos.fornecedor, 'Fernando Klein');
+  assert.equal(dados.verdinhos.comCodigo, 2);
+  assert.equal(dados.verdinhos.semCodigo, 1);
+  assert.deepEqual(
+    dados.produtos.map(produto => produto.codigoInterno),
+    ['30228', '', '104107']
+  );
+});
+
+test('deve_renderizar_codigos_internos_e_resumo_da_nf', () => {
+  const dados = extrairDadosDanfe(criarDocumentoNfe({
+    nomeEmitente: 'Fernando Klein ME',
+    descricoes: ['ALFACE AMERICANA', 'TOMATE ITALIANO', 'COUVE MACO']
+  }));
+  const document = criarDocumentoHtml();
+  const container = document.createElement('div');
+
+  renderizarDanfe(container, dados, { document });
+
+  const nos = percorrerNos(container);
+  const textos = nos.map(no => String(no.textContent));
+  const linhas = nos.filter(no => no.localName === 'tr');
+  const primeiraLinha = linhas.find(linha => linha.childNodes[0]?.textContent === '1');
+  const segundaLinha = linhas.find(linha => linha.childNodes[0]?.textContent === '2');
+
+  assert.equal(textos.includes('Cód. interno'), true);
+  assert.equal(textos.some(texto => texto.includes('Fornecedor: Fernando Klein')), true);
+  assert.equal(textos.some(texto => texto.includes('Itens: 3 (2 com código, 1 sem código)')), true);
+  assert.deepEqual(
+    primeiraLinha.childNodes.slice(0, 4).map(celula => celula.textContent),
+    ['1', 'ITEM-1', '30228', 'ALFACE AMERICANA']
+  );
+  assert.equal(segundaLinha.childNodes[2].textContent, '');
+});
+
 test('deve_rejeitar_dtd_antes_de_acionar_o_parser', () => {
   let chamado = false;
   class ParserEspiao {
@@ -120,6 +164,21 @@ test('deve_renderizar_texto_do_xml_sem_interpretar_html', () => {
     true
   );
   assert.equal(nos.some(no => no.innerHTML !== undefined), false);
+});
+
+test('deve_informar_quando_o_fornecedor_nao_usa_o_catalogo', () => {
+  const dados = extrairDadosDanfe(criarDocumentoNfe({ descricao: 'ALFACE' }));
+  const document = criarDocumentoHtml();
+  const container = document.createElement('div');
+
+  renderizarDanfe(container, dados, { document });
+
+  const textos = percorrerNos(container).map(no => String(no.textContent));
+  assert.equal(
+    textos.some(texto => texto.includes('somente para Fernando Klein e Dionísio Koch')),
+    true
+  );
+  assert.equal(textos.includes('Cód. interno'), false);
 });
 
 test('deve_formatar_moeda_e_preservar_valores_vazios_ou_invalidos', () => {
