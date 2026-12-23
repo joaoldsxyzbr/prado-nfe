@@ -21,6 +21,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - RF-09: servir o site por Cloudflare Workers Assets com cabeçalhos mínimos de segurança.
 - RF-10: disponibilizar a extensão em release versionada, com ZIP de instalação e manifesto na raiz.
 - RF-11: validar a conexão entre site e extensão com uma mensagem de status, sem ler ou enviar as chaves digitadas.
+- RF-12: para NF-e de Fernando Klein ou Dionísio Koch, exibir os itens na ordem da NF com os códigos internos do Prado Verdinhos, deixando sem código toda descrição sem correspondência segura e informando a contagem.
 
 ### Não objetivos da v1
 
@@ -58,6 +59,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Dado o pacote da extensão v0.0.1, quando for extraído, então `manifest.json` deve estar na raiz e indicar a versão 0.0.1.
 - Dado o site oficial, quando solicitar status à extensão, então a resposta deve informar a versão, a implementação e a validação real separadamente, sem receber chaves.
 - Dada uma origem diferente de https://pradonfe.joaolds.xyz.br, quando ela solicitar status, então a extensão não deve responder.
+- Dada uma NF-e de fornecedor reconhecido, quando o DANFE for renderizado, então os itens devem preservar a ordem da NF, exibir os códigos internos confirmados e contar os itens sem código; descrições ambíguas não devem receber código inferido.
 
 ## 5. Riscos e mitigações
 
@@ -67,6 +69,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - XML malicioso ou divergente: rejeitar DTD, parsererror, tipo incorreto e divergência de chave.
 - ID pode mudar ao carregar a extensão descompactada de outra pasta: atualizar na mesma pasta ou adotar uma chave pública e atualizar o ID no site.
 - Ausência de teste real: não declarar a automação pronta antes de validar no Windows com A1 e Portal oficial.
+- Descrição ambígua no catálogo Verdinhos: deixar o código interno em branco em vez de inferi-lo por semelhança.
 
 ## 6. Decisões confirmadas
 
@@ -86,6 +89,7 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - O adaptador contém seletores para hCaptcha e reCAPTCHA. O tipo atual do desafio no Portal precisa ser confirmado antes do uso real.
 - O download é restringido ao host oficial. O retorno real, o certificado A1 e o formato `nfeProc` precisam ser validados no navegador.
 - A validação do XML é estrutural: não verifica assinatura criptográfica nem aplica o XSD oficial.
+- O DANFE aplica o catálogo Prado Verdinhos somente aos fornecedores reconhecidos, preserva a ordem dos itens e não inventa códigos para descrições sem correspondência.
 - Deploy e publicação de release exigem autorização separada.
 
 ## 8. Questões em aberto
@@ -94,3 +98,4 @@ A v1 não usa web service da SEFAZ, não contorna captcha e não envia certifica
 - Limites de quantidade e intervalo para o lote: A CONFIRMAR.
 - Formato real do download e comportamento do certificado A1: A CONFIRMAR.
 - Suporte futuro a CT-e, PDF e ZIP de documentos fiscais: A CONFIRMAR.
+- CNPJ/CPF de Fernando Klein e Dionísio Koch para reconhecimento adicional por documento: A CONFIRMAR.

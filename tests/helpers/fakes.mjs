@@ -92,8 +92,10 @@ export function criarDocumentoNfe({
   cStat = '100',
   nomeRaiz = 'nfeProc',
   namespace = NS_NFE,
-  quantidadeProdutos = 1,
-  descricao = 'Produto fictício'
+  quantidadeProdutos,
+  descricao = 'Produto fictício',
+  descricoes = null,
+  nomeEmitente = 'Empresa Fictícia'
 } = {}) {
   const ide = elemento('ide', [
     elemento('nNF', '123'),
@@ -104,7 +106,7 @@ export function criarDocumentoNfe({
   ], { namespace });
   const emit = elemento('emit', [
     elemento('CNPJ', '00000000000000'),
-    elemento('xNome', 'Empresa Fictícia'),
+    elemento('xNome', nomeEmitente),
     elemento('xFant', 'Fictícia'),
     elemento('IE', '000000'),
     elemento('enderEmit', [
@@ -128,11 +130,11 @@ export function criarDocumentoNfe({
       elemento('CEP', '00000000')
     ], { namespace })
   ], { namespace });
-  const detalhes = Array.from({ length: quantidadeProdutos }, (_, indice) =>
+  const detalhes = Array.from({ length: quantidadeProdutos ?? descricoes?.length ?? 1 }, (_, indice) =>
     elemento('det', [
       elemento('prod', [
         elemento('cProd', `ITEM-${indice + 1}`),
-        elemento('xProd', descricao),
+        elemento('xProd', descricoes?.[indice] ?? descricao),
         elemento('NCM', '00000000'),
         elemento('CFOP', '5102'),
         elemento('uCom', 'UN'),

@@ -7,6 +7,7 @@ import {
   primeiroFilho,
   textoFilho
 } from './xml.mjs';
+import { aplicarCatalogoVerdinhos } from './verdinhos.mjs';
 
 function pessoa(elemento) {
   if (!elemento) {
@@ -77,7 +78,7 @@ export function extrairDadosDanfe(documento) {
     ? 'Produção'
     : tpAmb === '2' ? 'Homologação' : 'Desconhecido';
 
-  return {
+  return aplicarCatalogoVerdinhos({
     chave: id.replace(/^NFe/i, ''),
     numero: textoFilho(ide, 'nNF'),
     serie: textoFilho(ide, 'serie'),
@@ -92,7 +93,7 @@ export function extrairDadosDanfe(documento) {
       numero: textoFilho(protocolo, 'nProt'),
       dataAutorizacao: textoFilho(protocolo, 'dhRecbto')
     }
-  };
+  });
 }
 
 export function formatarMoeda(valor) {
@@ -177,10 +178,24 @@ export function renderizarDanfe(container, dados, { document = globalThis.docume
     const heading = document.createElement('h4');
     heading.textContent = 'Produtos e serviços';
     section.appendChild(heading);
+    const verdinhos = dados.verdinhos;
+    if (verdinhos) {
+      const resumo = document.createElement('p');
+      resumo.className = 'danfe-verdinhos';
+      resumo.textContent = verdinhos.aplicavel
+        ? `Fornecedor: ${verdinhos.fornecedor} — Itens: ${dados.produtos.length} (${verdinhos.comCodigo} com código, ${verdinhos.semCodigo} sem código).`
+        : 'Códigos internos disponíveis somente para Fernando Klein e Dionísio Koch; lista exibida sem códigos.';
+      section.appendChild(resumo);
+    }
+    const rotulos = ['Item', 'Código fornecedor'];
+    if (verdinhos?.aplicavel) {
+      rotulos.push('Cód. interno');
+    }
+    rotulos.push('Descrição', 'Qtd.', 'Unitário', 'Total');
     const tabela = document.createElement('table');
     const cabecalho = document.createElement('thead');
     const linhaCabecalho = document.createElement('tr');
-    for (const rotulo of ['Item', 'Código', 'Descrição', 'Qtd.', 'Unitário', 'Total']) {
+    for (const rotulo of rotulos) {
       const celula = document.createElement('th');
       celula.textContent = rotulo;
       linhaCabecalho.appendChild(celula);
@@ -190,14 +205,16 @@ export function renderizarDanfe(container, dados, { document = globalThis.docume
     const corpo = document.createElement('tbody');
     for (const produto of dados.produtos) {
       const linha = document.createElement('tr');
-      const valores = [
-        produto.item,
-        produto.codigo,
+      const valores = [produto.item, produto.codigo];
+      if (verdinhos?.aplicavel) {
+        valores.push(produto.codigoInterno);
+      }
+      valores.push(
         produto.descricao,
         produto.quantidade,
         formatarMoeda(produto.valorUnitario),
         formatarMoeda(produto.valorTotal)
-      ];
+      );
       for (const valor of valores) {
         const celula = document.createElement('td');
         celula.textContent = valor;
