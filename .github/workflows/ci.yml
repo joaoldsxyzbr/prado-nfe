@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Executar testes
+        run: node --test tests/*.test.mjs
+
+      - name: Validar sintaxe JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            node --check "$file"
+          done < <(find extension public src tests -type f \( -name '*.js' -o -name '*.mjs' \) | sort)
+
+      - name: Validar arquivos JSON
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            for (const file of ["extension/manifest.json", "wrangler.jsonc"]) {
+              JSON.parse(fs.readFileSync(file, "utf8"));
+            }
+          '
