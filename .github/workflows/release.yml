@@ -16,50 +16,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Instalar Blood (Windows)
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile "$env:TEMP\install.ps1"
-          powershell -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
-          echo "$env:LOCALAPPDATA\Programs\Blood\bin" >> $env:GITHUB_PATH
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
 
-      - name: Resolver dependências
-        shell: pwsh
-        run: |
-          $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
-          blood pkg lock
+      - name: Restore
+        run: dotnet restore PradoNFe.csproj
 
-      - name: blood check
-        shell: pwsh
-        run: |
-          $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
-          blood check
+      - name: Build
+        run: dotnet build PradoNFe.csproj -c Release --no-restore
 
-      - name: blood build (servidor)
-        shell: pwsh
+      - name: Publish single-file portatil
         run: |
-          $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
-          blood build --release -o prado-nfe.exe
-
-      - name: Instalar Python, PyInstaller e deps
-        shell: pwsh
-        run: |
-          pip install pyinstaller cryptography pywebview
-
-      - name: Compilar PradoNFe.exe (app com janela nativa)
-        shell: pwsh
-        run: |
-          pyinstaller --onefile --windowed --name PradoNFe --clean `
-            --add-binary "prado-nfe.exe:." `
-            --add-data "static:static" `
-            --collect-all webview `
-            helper.py
+          dotnet publish PradoNFe.csproj -c Release -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:PublishTrimmed=false `
+            -o publish
 
       - name: Montar pacote portatil
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "pack" | Out-Null
-          Copy-Item "dist\PradoNFe.exe" "pack\"
+          Copy-Item "publish\PradoNFe.exe" "pack\"
           Copy-Item "README.md" "pack\"
           Compress-Archive -Path "pack\*" -DestinationPath "PradoNFe-windows.zip" -Force
 
@@ -74,14 +55,15 @@ jobs:
         with:
           files: PradoNFe-windows.zip
           body: |
-            App Windows nativo (x64) — janela propria, sem depender de Blood nem Python instalados.
+            App Windows nativo (x64) em .NET 8 + WinForms — janela propria, single-file portatil.
 
             ## Conteudo do zip
-            - PradoNFe.exe — aplicacao completa (janela nativa WebView2 + servidor Blood + crypto embarcados)
+            - PradoNFe.exe — aplicacao completa (WinForms + WebView2 + crypto .NET embarcados)
 
             ## Como rodar
             1. Extraia o zip em uma pasta
             2. Execute: .\PradoNFe.exe
             3. A janela do app abre sozinha
 
-            Sem instalacao. Sem dependencias. Require WebView2 (incluso no Windows 10/11).
+            Sem instalacao. Sem dependencias. .NET 8 embedded (self-contained).
+            Require WebView2 Runtime (incluso no Windows 10/11).

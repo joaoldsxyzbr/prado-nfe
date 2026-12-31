@@ -1,8 +1,0 @@
-namespace prado_nfe
-
-pub fn main() needs { std.sys.Host, std.sys.Stdio } fails { std.sys.IoError, http.RouteConflict } {
-    provide { std.sys.Host, PradoApp } {
-        std.sys.Stdio.eprintln("Prado NFe server at http://localhost:8080")
-        http.serve(8080)?
-    }
-}

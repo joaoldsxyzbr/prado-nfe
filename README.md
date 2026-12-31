@@ -1,6 +1,6 @@
 # Prado NFe
 
-Sistema local para gerenciar XMLs de Nota Fiscal Eletrônica (NFe), escrito em [Blood](https://github.com/anomalyco/blood) com helper em Python para operações de criptografia.
+Aplicativo Windows nativo para gerenciar XMLs de Nota Fiscal Eletrônica (NFe), escrito em **C# / .NET 8 + WinForms**.
 
 Alternativa local ao FSist: roda na sua máquina, sem enviar dados para servidores externos.
 
@@ -8,102 +8,78 @@ Alternativa local ao FSist: roda na sua máquina, sem enviar dados para servidor
 
 - **Upload e armazenamento local de XMLs** de NFe
 - **Parse do XML** — extrai número, chave de acesso, emitente, destinatário, totais e itens
-- **Visualização do DANFE** em HTML (com botão para imprimir / salvar em PDF pelo navegador)
-- **Certificado digital A1** — upload do `.pfx` e consulta de dados (CNPJ, validade, emissor)
+- **Visualização do DANFE** em janela própria (WebView2 embutido)
+- **Certificado digital A1** — leitura do `.pfx` e consulta de dados (CNPJ, validade, emissor)
 
-## Arquitetura
+## Stack
 
-Híbrida, em duas camadas:
+- **.NET 8 (LTS)** — self-contained, single-file
+- **WinForms** — janela nativa Windows
+- **WebView2** — renderiza o DANFE em HTML dentro do app
+- **System.Xml.Linq** — parse do XML da NFe
+- **X509Certificate2** — leitura nativa do certificado `.pfx`
 
-| Camada | Tecnologia | Responsabilidade |
-|---|---|---|
-| Aplicação | **Blood** | Servidor HTTP, API, parse do XML, DANFE em HTML, storage, orquestração |
-| Janela + Crypto | **Python** (`helper.py` → `PradoNFe.exe`) | Janela nativa (pywebview/WebView2) e leitura do certificado `.pfx` (PKCS#12) via `cryptography` |
+Tudo nativo do ecossistema .NET — sem dependências externas de crypto.
 
-No app Windows, o `PradoNFe.exe` (PyInstaller) embute o servidor Blood e a interface web: ao abrir, inicia o servidor em background e abre uma **janela nativa** (WebView2) apontando para ele. O Blood chama o Python via subprocess (`std.sys.Process`) para as operações de criptografia, que ainda não têm ecossistema maduro em Blood.
+## Como rodar (app pronto)
 
-## Pré-requisitos
+Baixe o `PradoNFe-windows.zip` na [página de releases](https://github.com/joaoldsxyzbr/prado-nfe/releases), extraia e execute `PradoNFe.exe`. A janela abre sozinha — sem instalar .NET nem nada.
 
-- **Blood** 0.0.28+ ([instalação](https://github.com/anomalyco/blood)) — no Windows: Clang 16+, MSVC Build Tools e Windows SDK
-- **Python 3.10+** com a biblioteca `cryptography`:
-  ```bash
-  pip install cryptography
-  ```
+## Como compilar (dev)
 
-## Como rodar
-
-### App Windows (recomendado)
-
-Baixe o `PradoNFe-windows.zip` na [página de releases](https://github.com/joaoldsxyzbr/prado-nfe/releases), extraia e execute `PradoNFe.exe`. A janela do app abre sozinha — sem instalar Blood nem Python.
-
-### Modo servidor (dev)
+Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download) e Windows.
 
 ```bash
-# 1. Baixar as dependências do Blood (uma vez)
-blood pkg lock
-
-# 2. Compilar
-blood build
-
-# 3. Rodar
-./prado_nfe          # Linux/macOS
-prado-nfe.exe        # Windows
+dotnet restore
+dotnet build
 ```
 
-O servidor sobe em **http://localhost:8080** — abra no navegador.
-
-### Configurar o Python
-
-Por padrão o app chama `python3`. Para usar outro interpretador (ex.: no Windows), defina a variável de ambiente:
+### Gerar o executável portátil (single-file)
 
 ```bash
-# Linux/macOS
-export PRADO_PYTHON=/caminho/para/python3
-
-# Windows (PowerShell)
-$env:PRADO_PYTHON = "C:\Users\voce\AppData\Local\Programs\Python\Python312\python.exe"
+dotnet publish PradoNFe.csproj -c Release -r win-x64 \
+  --self-contained true \
+  -p:PublishSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true \
+  -o publish
 ```
+
+O `publish/PradoNFe.exe` é portátil — leva o .NET embutido.
 
 ## Estrutura
 
 ```
-├── main.blood       # Entry point — sobe o servidor HTTP na porta 8080
-├── app.blood        # Rotas da API e handlers HTTP
-├── storage.blood    # Armazenamento local de XMLs e certificados
-├── nfe.blood        # Parser streaming do XML da NFe
-├── danfe.blood      # Gerador do DANFE em HTML
-├── python.blood     # Ponte Blood → Python (subprocess)
-├── helper.py        # Operações de crypto em Python (PKCS#12)
-├── package.blood    # Manifest do pacote Blood
-├── package.lock     # Dependências travadas (gerado por blood pkg lock)
-└── static/
-    └── index.html   # Interface web
+├── PradoNFe.csproj        # projeto .NET 8 WinForms
+├── Program.cs             # entry point
+├── MainForm.cs            # janela principal (lista XMLs, upload, excluir)
+├── DanfeForm.cs           # janela DANFE (WebView2)
+├── CertForm.cs            # janela do certificado digital
+├── app.manifest           # manifest Windows (DPI aware)
+├── Models/
+│   └── Nfe.cs             # modelos + parser do XML (XDocument)
+└── Services/
+    ├── DanfeRenderer.cs   # gera o HTML do DANFE
+    ├── XmlStorage.cs      # storage local de XMLs (com path-traversal safe)
+    └── CertService.cs     # leitura do .pfx (X509Certificate2)
 ```
 
-## API
+## Segurança
 
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/` | Interface web |
-| `GET` | `/api/xmls` | Lista XMLs salvos |
-| `POST` | `/api/xmls/{nome}` | Upload de XML (body = conteúdo) |
-| `GET` | `/api/xmls/{nome}` | Baixa o XML |
-| `DELETE` | `/api/xmls/{nome}` | Exclui o XML |
-| `GET` | `/api/xmls/{nome}/parse` | Dados parseados em JSON |
-| `GET` | `/api/xmls/{nome}/danfe` | DANFE em HTML |
-| `POST` | `/api/cert` | Upload do certificado `.pfx` |
-| `POST` | `/api/cert/info` | Dados do certificado (body = senha) |
+- A senha do certificado **não** vai por linha de comando — é lida diretamente pelo `X509Certificate2` em memória.
+- O storage sanitize os nomes de arquivo contra path traversal.
+- O certificado é carregado com `EphemeralKeySet` (chave não persiste em disco).
 
 ## Roadmap
 
-- [x] Servidor HTTP + interface web (Blood)
-- [x] Parse do XML da NFe (Blood)
-- [x] DANFE em HTML (Blood)
-- [x] Leitura de certificado A1 `.pfx` (Python `cryptography`)
-- [ ] Assinatura XML-DSig (Python `signxml`)
-- [ ] Download de NFe direto da SEFAZ (Python `zeep` + mTLS)
-- [ ] Geração de PDF do DANFE (Python `reportlab`)
+- [x] Janela nativa WinForms
+- [x] Parse do XML da NFe
+- [x] DANFE em janela própria (WebView2)
+- [x] Storage local de XMLs
+- [x] Leitura de certificado A1 `.pfx`
+- [ ] Assinatura XML-DSig (SignedXml)
+- [ ] Download de NFe direto da SEFAZ (SOAP + mTLS)
+- [ ] Geração de PDF do DANFE
 
 ## Aviso
 
-Projeto pessoal em desenvolvimento. O Blood é pré-alpha e sua crypto/TLS não é auditada — por isso as operações criptográficas ficam no Python, que usa bibliotecas amadurecidas. Não use em produção para operações fiscais reais sem validação.
+Projeto em desenvolvimento. Valide em ambiente de teste antes de uso fiscal real.
