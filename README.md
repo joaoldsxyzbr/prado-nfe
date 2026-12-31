@@ -1,38 +1,102 @@
-# Prado NF-e
+# Prado NFe
 
-Projeto web pessoal para consulta de NF-e pelo Portal Nacional, usando site estático e extensão Chromium.
+Sistema local para gerenciar XMLs de Nota Fiscal Eletrônica (NFe), escrito em [Blood](https://github.com/anomalyco/blood) com helper em Python para operações de criptografia.
 
-Estado atual: o código da extensão v1.0.0 e o código do site incluem consulta, lote, validação estrutural do XML e visualização do DANFE. A automação está implementada, mas a validação real no Portal Nacional ainda está pendente. Deploy e release desta versão permanecem pendentes.
+Alternativa local ao FSist: roda na sua máquina, sem enviar dados para servidores externos.
 
-## Stack
+## Funcionalidades
 
-- HTML, CSS e JavaScript puros.
-- Sem dependências, build ou código remoto.
-- Interface escura, responsiva e com suporte a movimento reduzido.
-- Site servido por Cloudflare Workers Assets.
-- Extensão Manifest V3 com código local.
-- Testes com node:test e dados fictícios.
+- **Upload e armazenamento local de XMLs** de NFe
+- **Parse do XML** — extrai número, chave de acesso, emitente, destinatário, totais e itens
+- **Visualização do DANFE** em HTML (com botão para imprimir / salvar em PDF pelo navegador)
+- **Certificado digital A1** — upload do `.pfx` e consulta de dados (CNPJ, validade, emissor)
 
-## Documentos
+## Arquitetura
 
-- `docs/spec-v1.md`: escopo, requisitos, critérios de aceite e riscos.
-- `docs/plano-de-testes.md`: testes automatizados e validação manual pendente.
-- `docs/resultado-v1.0.0.md`: resultado da integração e limites da validação atual.
-- `docs/release-v0.0.2.md`: registro da versão anterior de conexão.
-- `docs/release-v0.0.1.md`: registro da primeira versão.
+Híbrida, em duas camadas:
 
-## Extensão
+| Camada | Tecnologia | Responsabilidade |
+|---|---|---|
+| Aplicação | **Blood** | Servidor HTTP, interface web, parse do XML, DANFE em HTML, storage, orquestração |
+| Crypto | **Python** (`helper.py`) | Leitura do certificado `.pfx` (PKCS#12) via biblioteca `cryptography` |
+O Blood chama o Python via subprocess (`std.sys.Process`) para as operações de criptografia, que ainda não têm ecossistema maduro em Blood.
 
-A versão do código na main é 1.0.0. O ID informado por João é `fllemehpcaoenidmjfimigedaklcadaf`.
+## Pré-requisitos
 
-O teste de conexão envia somente uma mensagem de status. Ele não lê nem envia as chaves digitadas no site. Uma consulta real envia a chave diretamente à extensão somente depois que João iniciar a consulta. O Worker não recebe chaves nem XML.
+- **Blood** 0.0.28+ ([instalação](https://github.com/anomalyco/blood)) — no Windows: Clang 16+, MSVC Build Tools e Windows SDK
+- **Python 3.10+** com a biblioteca `cryptography`:
+  ```bash
+  pip install cryptography
+  ```
 
-Para preservar o ID em uma instalação descompactada, extraia a nova versão na mesma pasta e recarregue a extensão. Carregá-la como uma nova instalação em outra pasta pode mudar o ID.
+## Como rodar
 
-Esta atualização não cria nem publica um ZIP ou uma release da versão 1.0.0.
+```bash
+# 1. Baixar as dependências do Blood (uma vez)
+blood pkg lock
 
-## Testes
+# 2. Compilar
+blood build
 
-node --test tests/*.test.mjs
+# 3. Rodar
+./prado_nfe          # Linux/macOS
+prado_nfe.exe        # Windows
+```
 
-Resultado da integração: 79 testes aprovados, sem instalação de pacotes. Os testes usam simulações e não provam a interação real com o Portal, o certificado A1 ou o navegador.
+O servidor sobe em **http://localhost:8080** — abra no navegador.
+
+### Configurar o Python
+
+Por padrão o app chama `python3`. Para usar outro interpretador (ex.: no Windows), defina a variável de ambiente:
+
+```bash
+# Linux/macOS
+export PRADO_PYTHON=/caminho/para/python3
+
+# Windows (PowerShell)
+$env:PRADO_PYTHON = "C:\Users\voce\AppData\Local\Programs\Python\Python312\python.exe"
+```
+
+## Estrutura
+
+```
+├── main.blood       # Entry point — sobe o servidor HTTP na porta 8080
+├── app.blood        # Rotas da API e handlers HTTP
+├── storage.blood    # Armazenamento local de XMLs e certificados
+├── nfe.blood        # Parser streaming do XML da NFe
+├── danfe.blood      # Gerador do DANFE em HTML
+├── python.blood     # Ponte Blood → Python (subprocess)
+├── helper.py        # Operações de crypto em Python (PKCS#12)
+├── package.blood    # Manifest do pacote Blood
+├── package.lock     # Dependências travadas (gerado por blood pkg lock)
+└── static/
+    └── index.html   # Interface web
+```
+
+## API
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/` | Interface web |
+| `GET` | `/api/xmls` | Lista XMLs salvos |
+| `POST` | `/api/xmls/{nome}` | Upload de XML (body = conteúdo) |
+| `GET` | `/api/xmls/{nome}` | Baixa o XML |
+| `DELETE` | `/api/xmls/{nome}` | Exclui o XML |
+| `GET` | `/api/xmls/{nome}/parse` | Dados parseados em JSON |
+| `GET` | `/api/xmls/{nome}/danfe` | DANFE em HTML |
+| `POST` | `/api/cert` | Upload do certificado `.pfx` |
+| `POST` | `/api/cert/info` | Dados do certificado (body = senha) |
+
+## Roadmap
+
+- [x] Servidor HTTP + interface web (Blood)
+- [x] Parse do XML da NFe (Blood)
+- [x] DANFE em HTML (Blood)
+- [x] Leitura de certificado A1 `.pfx` (Python `cryptography`)
+- [ ] Assinatura XML-DSig (Python `signxml`)
+- [ ] Download de NFe direto da SEFAZ (Python `zeep` + mTLS)
+- [ ] Geração de PDF do DANFE (Python `reportlab`)
+
+## Aviso
+
+Projeto pessoal em desenvolvimento. O Blood é pré-alpha e sua crypto/TLS não é auditada — por isso as operações criptográficas ficam no Python, que usa bibliotecas amadurecidas. Não use em produção para operações fiscais reais sem validação.

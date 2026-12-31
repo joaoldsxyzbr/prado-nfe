@@ -1,0 +1,15 @@
+namespace prado_nfe
+
+fn python_exe() -> str needs { std.sys.Env } {
+    std.sys.Env.var("PRADO_PYTHON") ?? "python3"
+}
+
+pub fn run_helper(args: Vec<str>) -> str needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let cmd = std.sys.command(python_exe())
+    std.sys.arg(mut cmd, "helper.py")
+    for a in args {
+        std.sys.arg(mut cmd, a.clone())
+    }
+    let output = std.sys.Process.run_status(cmd)?
+    output.stdout
+}

@@ -1,0 +1,21 @@
+# Build do Blood
+/prado_nfe
+/prado_nfe.exe
+*.pdb
+*.obj
+*.ilk
+.blood/
+
+# Dados locais (XMLs e certificados)
+/data/
+/certs/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# SO
+.DS_Store
+Thumbs.db

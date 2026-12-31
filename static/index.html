@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prado NFe</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+            color: #f1f5f9;
+        }
+        .subtitle { color: #94a3b8; margin-bottom: 2rem; }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: #cbd5e1;
+        }
+        .upload-area {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        input[type="file"] {
+            flex: 1;
+            padding: 0.5rem;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: #e2e8f0;
+        }
+        button {
+            padding: 0.5rem 1rem;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+        button:hover { background: #2563eb; }
+        button.danger { background: #ef4444; }
+        button.danger:hover { background: #dc2626; }
+        button.small { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid #334155;
+        }
+        th { color: #94a3b8; font-weight: 500; font-size: 0.85rem; }
+        tr:hover { background: #334155; }
+        .empty { color: #64748b; text-align: center; padding: 2rem; }
+        .actions { display: flex; gap: 0.5rem; }
+        .status {
+            padding: 0.75rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        .status.ok { background: #064e3b; color: #6ee7b7; display: block; }
+        .status.err { background: #7f1d1d; color: #fca5a5; display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Prado NFe</h1>
+        <p class="subtitle">Gerenciador local de XMLs de Nota Fiscal</p>
+
+        <div id="status" class="status"></div>
+
+        <div class="card">
+            <h2>Upload de XML</h2>
+            <div class="upload-area">
+                <input type="file" id="fileInput" accept=".xml">
+                <button onclick="uploadXml()">Enviar</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Certificado Digital (A1)</h2>
+            <div class="upload-area" style="margin-bottom: 0.75rem;">
+                <input type="file" id="certInput" accept=".pfx,.p12">
+                <button onclick="uploadCert()">Enviar .pfx</button>
+            </div>
+            <div class="upload-area">
+                <input type="password" id="certSenha" placeholder="Senha do certificado" style="flex:1; padding:0.5rem; background:#0f172a; border:1px solid #334155; border-radius:8px; color:#e2e8f0;">
+                <button onclick="certInfo()">Consultar</button>
+            </div>
+            <div id="certResult" style="margin-top: 0.75rem; display: none;"></div>
+        </div>
+
+        <div class="card">
+            <h2>XMLs salvos</h2>
+            <div id="fileList">
+                <p class="empty">Carregando...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const fileListEl = document.getElementById('fileList');
+        const fileInput = document.getElementById('fileInput');
+
+        function showStatus(msg, isError = false) {
+            statusEl.textContent = msg;
+            statusEl.className = isError ? 'status err' : 'status ok';
+            setTimeout(() => { statusEl.className = 'status'; }, 3000);
+        }
+
+        async function loadFiles() {
+            try {
+                const res = await fetch('/api/xmls');
+                const data = await res.json();
+                if (data.files.length === 0) {
+                    fileListEl.innerHTML = '<p class="empty">Nenhum XML salvo ainda.</p>';
+                    return;
+                }
+                let html = '<table><thead><tr><th>Nome</th><th>Ações</th></tr></thead><tbody>';
+                for (const f of data.files) {
+                    html += `<tr>
+                        <td>${escapeHtml(f.name)}</td>
+                        <td class="actions">
+                            <a href="/api/xmls/${encodeURIComponent(f.name)}/danfe" target="_blank">
+                                <button class="small">DANFE</button>
+                            </a>
+                            <a href="/api/xmls/${encodeURIComponent(f.name)}" target="_blank">
+                                <button class="small">Ver XML</button>
+                            </a>
+                            <button class="small danger" onclick="deleteXml('${encodeURIComponent(f.name)}')">Excluir</button>
+                        </td>
+                    </tr>`;
+                }
+                html += '</tbody></table>';
+                fileListEl.innerHTML = html;
+            } catch (e) {
+                fileListEl.innerHTML = '<p class="empty">Erro ao carregar.</p>';
+            }
+        }
+
+        async function uploadXml() {
+            const file = fileInput.files[0];
+            if (!file) { showStatus('Selecione um arquivo', true); return; }
+            const content = await file.text();
+            try {
+                const res = await fetch(`/api/xmls/${encodeURIComponent(file.name)}`, {
+                    method: 'POST',
+                    body: content,
+                });
+                if (res.ok) {
+                    showStatus('XML salvo com sucesso!');
+                    fileInput.value = '';
+                    loadFiles();
+                } else {
+                    showStatus('Erro ao salvar', true);
+                }
+            } catch (e) {
+                showStatus('Erro de rede', true);
+            }
+        }
+
+        async function deleteXml(name) {
+            if (!confirm('Excluir este XML?')) return;
+            try {
+                const res = await fetch(`/api/xmls/${name}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showStatus('XML excluído');
+                    loadFiles();
+                } else {
+                    showStatus('Erro ao excluir', true);
+                }
+            } catch (e) {
+                showStatus('Erro de rede', true);
+            }
+        }
+
+        async function uploadCert() {
+            const file = document.getElementById('certInput').files[0];
+            if (!file) { showStatus('Selecione um arquivo .pfx', true); return; }
+            const content = await file.arrayBuffer();
+            try {
+                const res = await fetch('/api/cert', {
+                    method: 'POST',
+                    body: content,
+                });
+                if (res.ok) {
+                    showStatus('Certificado salvo!');
+                    document.getElementById('certInput').value = '';
+                } else {
+                    showStatus('Erro ao salvar certificado', true);
+                }
+            } catch (e) {
+                showStatus('Erro de rede', true);
+            }
+        }
+
+        async function certInfo() {
+            const senha = document.getElementById('certSenha').value;
+            if (!senha) { showStatus('Digite a senha do certificado', true); return; }
+            const resultEl = document.getElementById('certResult');
+            try {
+                const res = await fetch('/api/cert/info', {
+                    method: 'POST',
+                    body: senha,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    resultEl.style.display = 'block';
+                    resultEl.innerHTML = `
+                        <div style="background:#064e3b; border:1px solid #059669; border-radius:8px; padding:1rem; font-size:0.85rem;">
+                            <div style="color:#6ee7b7; font-weight:bold; margin-bottom:0.5rem;">Certificado válido</div>
+                            <div><strong>Nome:</strong> ${escapeHtml(data.nome)}</div>
+                            <div><strong>CNPJ:</strong> ${escapeHtml(data.cnpj)}</div>
+                            <div><strong>Válido até:</strong> ${escapeHtml(data.not_after)}</div>
+                            <div><strong>Emissor:</strong> ${escapeHtml(data.issuer)}</div>
+                        </div>`;
+                    showStatus('Certificado consultado!');
+                } else {
+                    resultEl.style.display = 'block';
+                    resultEl.innerHTML = `<div style="background:#7f1d1d; border:1px solid #ef4444; border-radius:8px; padding:1rem; color:#fca5a5; font-size:0.85rem;">${escapeHtml(data.error)}</div>`;
+                }
+            } catch (e) {
+                showStatus('Erro de rede', true);
+            }
+        }
+
+        function escapeHtml(s) {
+            return s.replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[c]);
+        }
+
+        loadFiles();
+    </script>
+</body>
+</html>
