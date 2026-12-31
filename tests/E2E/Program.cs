@@ -39,7 +39,7 @@ var cert = GerarCertificadoTeste(senha);
 var pfxPath = Path.Combine(Path.GetTempPath(), "prado_e2e_teste.pfx");
 File.WriteAllBytes(pfxPath, cert.Export(X509ContentType.Pfx, senha));
 
-var xml = File.ReadAllText("nfe_exemplo.xml");
+var xml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "nfe_exemplo.xml"));
 
 // ------------------------------------------------------------
 Section("1. Parse do XML da NFe");
