@@ -6,6 +6,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -64,3 +67,22 @@ jobs:
         with:
           name: prado-nfe-windows-portable
           path: prado-nfe-windows-portable.zip
+
+      - name: Criar GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: prado-nfe-windows-portable.zip
+          body: |
+            Versão portátil para Windows (x64), sem depender de Blood nem Python instalados.
+
+            ## Conteúdo do zip
+            - prado-nfe.exe — servidor HTTP + UI + parse NFe + DANFE (Blood)
+            - helper.exe — crypto PKCS#12 embarcado (PyInstaller, Python embutido)
+            - static/index.html — interface web
+
+            ## Como rodar
+            1. Extraia o zip em uma pasta
+            2. Execute: .\prado-nfe.exe
+            3. Abra http://localhost:8080
+
+            Sem instalação. Sem dependências.
