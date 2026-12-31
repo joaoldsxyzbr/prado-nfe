@@ -39,12 +39,28 @@ jobs:
           $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
           blood build --release -o prado-nfe.exe
 
+      - name: Instalar Python e PyInstaller
+        shell: pwsh
+        run: |
+          pip install pyinstaller cryptography
+
+      - name: Compilar helper.exe (PyInstaller)
+        shell: pwsh
+        run: |
+          pyinstaller --onefile --name helper --clean helper.py
+
+      - name: Montar pacote portátil
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "pack/static" | Out-Null
+          Copy-Item "prado-nfe.exe" "pack/"
+          Copy-Item "dist\helper.exe" "pack/"
+          Copy-Item "static\index.html" "pack\static\"
+          Copy-Item "README.md" "pack/"
+          Compress-Archive -Path "pack\*" -DestinationPath "prado-nfe-windows-portable.zip" -Force
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: prado-nfe-windows
-          path: |
-            prado-nfe.exe
-            helper.py
-            static/
-            README.md
+          name: prado-nfe-windows-portable
+          path: prado-nfe-windows-portable.zip
