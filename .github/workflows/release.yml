@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Blood (Windows)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile "$env:TEMP\install.ps1"
+          powershell -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
+          $bloodBin = "$env:LOCALAPPDATA\Programs\Blood\bin"
+          echo "$bloodBin" >> $env:GITHUB_PATH
+
+      - name: Resolver dependências
+        shell: pwsh
+        run: |
+          $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
+          blood pkg lock
+
+      - name: blood check
+        shell: pwsh
+        run: |
+          $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
+          blood check
+
+      - name: blood build (release)
+        shell: pwsh
+        run: |
+          $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
+          blood build --release -o prado-nfe.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prado-nfe-windows
+          path: |
+            prado-nfe.exe
+            helper.py
+            static/
+            README.md
