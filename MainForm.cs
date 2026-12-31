@@ -64,11 +64,17 @@ public class MainForm : Form
         var btnDanfe = MakeButton("Ver DANFE", new Point(20, 445), BtnPrimary);
         btnDanfe.Click += (s, e) => OpenDanfe();
 
-        var btnDelete = MakeButton("Excluir", new Point(130, 445), BtnDanger);
+        var btnPdf = MakeButton("Baixar PDF", new Point(130, 445), BtnSecondary);
+        btnPdf.Click += (s, e) => DownloadPdf();
+
+        var btnDelete = MakeButton("Excluir", new Point(240, 445), BtnDanger);
         btnDelete.Click += (s, e) => DeleteSelected();
 
-        var btnRefresh = MakeButton("Atualizar", new Point(220, 445), BtnSecondary);
+        var btnRefresh = MakeButton("Atualizar", new Point(350, 445), BtnSecondary);
         btnRefresh.Click += (s, e) => RefreshList();
+
+        var btnSefaz = MakeButton("SEFAZ", new Point(460, 445), BtnSecondary);
+        btnSefaz.Click += (s, e) => OpenSefazForm();
 
         _statusLabel = new Label
         {
@@ -76,7 +82,7 @@ public class MainForm : Form
             Font = new Font("Segoe UI", 9),
             ForeColor = Color.FromArgb(110, 231, 183),
             AutoSize = true,
-            Location = new Point(320, 452),
+            Location = new Point(20, 485),
         };
 
         Controls.Add(titleLabel);
@@ -85,10 +91,13 @@ public class MainForm : Form
         Controls.Add(btnCert);
         Controls.Add(_listBox);
         Controls.Add(btnDanfe);
+        Controls.Add(btnPdf);
         Controls.Add(btnDelete);
         Controls.Add(btnRefresh);
+        Controls.Add(btnSefaz);
         Controls.Add(_statusLabel);
 
+        Height = 560;
         RefreshList();
     }
 
@@ -200,5 +209,36 @@ public class MainForm : Form
     private void OpenCertForm()
     {
         new CertForm(_certStorage).Show(this);
+    }
+
+    private void DownloadPdf()
+    {
+        var name = SelectedXml();
+        if (name == null) { SetStatus("Selecione um XML", true); return; }
+        try
+        {
+            var content = _storage.ReadXml(name);
+            var nfe = NfeParser.Parse(content);
+            var pdfBytes = PdfGenerator.GenerateDanfePdf(nfe);
+
+            using var dlg = new SaveFileDialog
+            {
+                Title = "Salvar DANFE em PDF",
+                FileName = $"DANFE_{nfe.Numero}.pdf",
+                Filter = "PDF (*.pdf)|*.pdf",
+            };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+            File.WriteAllBytes(dlg.FileName, pdfBytes);
+            SetStatus($"PDF salvo: {Path.GetFileName(dlg.FileName)}");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Erro ao gerar PDF: {ex.Message}", true);
+        }
+    }
+
+    private void OpenSefazForm()
+    {
+        new SefazForm(_certStorage, _storage).Show(this);
     }
 }

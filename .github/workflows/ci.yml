@@ -21,5 +21,8 @@ jobs:
       - name: Restore
         run: dotnet restore PradoNFe.csproj
 
-      - name: Build
+      - name: Build app
         run: dotnet build PradoNFe.csproj -c Release --no-restore
+
+      - name: Bateria de testes E2E
+        run: dotnet run --project tests/E2E/PradoNFe.Tests.csproj -c Release
