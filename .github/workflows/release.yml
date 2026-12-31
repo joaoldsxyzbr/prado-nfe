@@ -21,8 +21,7 @@ jobs:
         run: |
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile "$env:TEMP\install.ps1"
           powershell -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
-          $bloodBin = "$env:LOCALAPPDATA\Programs\Blood\bin"
-          echo "$bloodBin" >> $env:GITHUB_PATH
+          echo "$env:LOCALAPPDATA\Programs\Blood\bin" >> $env:GITHUB_PATH
 
       - name: Resolver dependências
         shell: pwsh
@@ -36,53 +35,53 @@ jobs:
           $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
           blood check
 
-      - name: blood build (release)
+      - name: blood build (servidor)
         shell: pwsh
         run: |
           $env:Path = "$env:LOCALAPPDATA\Programs\Blood\bin;$env:Path"
           blood build --release -o prado-nfe.exe
 
-      - name: Instalar Python e PyInstaller
+      - name: Instalar Python, PyInstaller e deps
         shell: pwsh
         run: |
-          pip install pyinstaller cryptography
+          pip install pyinstaller cryptography pywebview
 
-      - name: Compilar helper.exe (PyInstaller)
+      - name: Compilar PradoNFe.exe (app com janela nativa)
         shell: pwsh
         run: |
-          pyinstaller --onefile --name helper --clean helper.py
+          pyinstaller --onefile --windowed --name PradoNFe --clean `
+            --add-binary "prado-nfe.exe:." `
+            --add-data "static:static" `
+            --collect-all webview `
+            helper.py
 
-      - name: Montar pacote portátil
+      - name: Montar pacote portatil
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "pack/static" | Out-Null
-          Copy-Item "prado-nfe.exe" "pack/"
-          Copy-Item "dist\helper.exe" "pack/"
-          Copy-Item "static\index.html" "pack\static\"
-          Copy-Item "README.md" "pack/"
-          Compress-Archive -Path "pack\*" -DestinationPath "prado-nfe-windows-portable.zip" -Force
+          New-Item -ItemType Directory -Force -Path "pack" | Out-Null
+          Copy-Item "dist\PradoNFe.exe" "pack\"
+          Copy-Item "README.md" "pack\"
+          Compress-Archive -Path "pack\*" -DestinationPath "PradoNFe-windows.zip" -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: prado-nfe-windows-portable
-          path: prado-nfe-windows-portable.zip
+          name: PradoNFe-windows
+          path: PradoNFe-windows.zip
 
       - name: Criar GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: prado-nfe-windows-portable.zip
+          files: PradoNFe-windows.zip
           body: |
-            Versão portátil para Windows (x64), sem depender de Blood nem Python instalados.
+            App Windows nativo (x64) — janela propria, sem depender de Blood nem Python instalados.
 
-            ## Conteúdo do zip
-            - prado-nfe.exe — servidor HTTP + UI + parse NFe + DANFE (Blood)
-            - helper.exe — crypto PKCS#12 embarcado (PyInstaller, Python embutido)
-            - static/index.html — interface web
+            ## Conteudo do zip
+            - PradoNFe.exe — aplicacao completa (janela nativa WebView2 + servidor Blood + crypto embarcados)
 
             ## Como rodar
             1. Extraia o zip em uma pasta
-            2. Execute: .\prado-nfe.exe
-            3. Abra http://localhost:8080
+            2. Execute: .\PradoNFe.exe
+            3. A janela do app abre sozinha
 
-            Sem instalação. Sem dependências.
+            Sem instalacao. Sem dependencias. Require WebView2 (incluso no Windows 10/11).

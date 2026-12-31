@@ -17,9 +17,10 @@ Híbrida, em duas camadas:
 
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
-| Aplicação | **Blood** | Servidor HTTP, interface web, parse do XML, DANFE em HTML, storage, orquestração |
-| Crypto | **Python** (`helper.py`) | Leitura do certificado `.pfx` (PKCS#12) via biblioteca `cryptography` |
-O Blood chama o Python via subprocess (`std.sys.Process`) para as operações de criptografia, que ainda não têm ecossistema maduro em Blood.
+| Aplicação | **Blood** | Servidor HTTP, API, parse do XML, DANFE em HTML, storage, orquestração |
+| Janela + Crypto | **Python** (`helper.py` → `PradoNFe.exe`) | Janela nativa (pywebview/WebView2) e leitura do certificado `.pfx` (PKCS#12) via `cryptography` |
+
+No app Windows, o `PradoNFe.exe` (PyInstaller) embute o servidor Blood e a interface web: ao abrir, inicia o servidor em background e abre uma **janela nativa** (WebView2) apontando para ele. O Blood chama o Python via subprocess (`std.sys.Process`) para as operações de criptografia, que ainda não têm ecossistema maduro em Blood.
 
 ## Pré-requisitos
 
@@ -31,6 +32,12 @@ O Blood chama o Python via subprocess (`std.sys.Process`) para as operações de
 
 ## Como rodar
 
+### App Windows (recomendado)
+
+Baixe o `PradoNFe-windows.zip` na [página de releases](https://github.com/joaoldsxyzbr/prado-nfe/releases), extraia e execute `PradoNFe.exe`. A janela do app abre sozinha — sem instalar Blood nem Python.
+
+### Modo servidor (dev)
+
 ```bash
 # 1. Baixar as dependências do Blood (uma vez)
 blood pkg lock
@@ -40,7 +47,7 @@ blood build
 
 # 3. Rodar
 ./prado_nfe          # Linux/macOS
-prado_nfe.exe        # Windows
+prado-nfe.exe        # Windows
 ```
 
 O servidor sobe em **http://localhost:8080** — abra no navegador.

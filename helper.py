@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Prado NFe - Helper Python para operacoes de crypto, SOAP e PDF.
+"""Prado NFe - Helper Python para crypto, SOAP, PDF e janela nativa (app).
 
 Uso:
     python helper.py cert-info <pfx_path> <senha>
-    python helper.py sign-xml <pfx_path> <senha> <xml_path>
-    python helper.py download-nfe <pfx_path> <senha> <cnpj> <ambiente>
-    python helper.py danfe-pdf <xml_path> <out_pdf>
+    python helper.py app            # abre a janela nativa (modo desktop)
+
+No modo "app" (PyInstaller), o servidor Blood (prado-nfe.exe) e a pasta
+static/ vao embutidos no executavel e sao extraidos em runtime.
 """
 
 import sys
+import os
 import json
 import base64
 from datetime import datetime, timezone
@@ -81,8 +83,77 @@ def cmd_cert_info(pfx_path: str, senha: str) -> None:
     }))
 
 
+def _resource_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return sys._MEIPASS
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def cmd_app() -> None:
+    import subprocess
+    import time
+    import urllib.request
+    import shutil
+
+    res = _resource_dir()
+    frozen = getattr(sys, "frozen", False)
+    work_dir = os.path.dirname(sys.executable) if frozen else res
+
+    server_exe = None
+    for name in ("prado-nfe.exe", "prado-nfe", "prado_nfe"):
+        candidate = os.path.join(res, name)
+        if os.path.exists(candidate):
+            server_exe = candidate
+            break
+    if server_exe is None:
+        err("servidor prado-nfe nao encontrado")
+
+    static_src = os.path.join(res, "static")
+    static_dst = os.path.join(work_dir, "static")
+    if os.path.isdir(static_src) and not os.path.exists(static_dst):
+        shutil.copytree(static_src, static_dst)
+
+    proc = subprocess.Popen(
+        [server_exe],
+        cwd=work_dir,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    url = "http://localhost:8080"
+    up = False
+    for _ in range(80):
+        if proc.poll() is not None:
+            break
+        try:
+            urllib.request.urlopen(url + "/api/xmls", timeout=1)
+            up = True
+            break
+        except Exception:
+            time.sleep(0.25)
+
+    if not up:
+        proc.terminate()
+        err("servidor nao iniciou na porta 8080")
+
+    try:
+        import webview
+        webview.create_window("Prado NFe", url, width=960, height=720)
+        webview.start()
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+
+
 def main() -> None:
+    frozen = getattr(sys, "frozen", False)
     if len(sys.argv) < 2:
+        if frozen:
+            cmd_app()
+            return
         err("uso: helper.py <comando> [args...]")
 
     cmd = sys.argv[1]
@@ -91,6 +162,8 @@ def main() -> None:
         if len(sys.argv) < 4:
             err("uso: helper.py cert-info <pfx_path> <senha>")
         cmd_cert_info(sys.argv[2], sys.argv[3])
+    elif cmd == "app":
+        cmd_app()
     else:
         err(f"comando desconhecido: {cmd}")
 
