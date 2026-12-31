@@ -19,4 +19,9 @@
     <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Não compila os testes E2E junto com o app -->
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+
 </Project>

@@ -1,4 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
+using PradoNFe.Models;
 using PradoNFe.Services;
 
 namespace PradoNFe;
